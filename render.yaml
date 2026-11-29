@@ -1,0 +1,43 @@
+# Render.com Blueprint: bepul veb-xizmat + bepul PostgreSQL.
+# Qadamma-qadam yo'riqnoma: docs/RENDER.md
+services:
+  - type: web
+    name: smartlibrary
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /api/health
+    dockerCommand: >-
+      sh -c "python manage.py migrate --noinput && python manage.py bootstrap &&
+      gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --access-logfile -"
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: smartlibrary-db
+          property: connectionString
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: TELEGRAM_WEBHOOK_SECRET
+        generateValue: true
+      - key: CRON_SECRET
+        generateValue: true
+      - key: TIME_ZONE
+        value: Asia/Tashkent
+      # Quyidagilarni Render o'rnatishda so'raydi
+      - key: INITIAL_ADMIN_USERNAME
+        sync: false
+      - key: INITIAL_ADMIN_PASSWORD
+        sync: false
+      - key: DEMO_PASSWORD
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_BOT_USERNAME
+        sync: false
+
+databases:
+  - name: smartlibrary-db
+    plan: free
+    region: frankfurt
+    databaseName: smartlib
+    user: smartlib

@@ -26,6 +26,12 @@ if not SECRET_KEY:
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()]
 CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()]
 
+# Render.com o'z domenini shu o'zgaruvchida beradi (masalan smartlibrary.onrender.com)
+RENDER_HOST = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "")
+if RENDER_HOST:
+    ALLOWED_HOSTS.append(RENDER_HOST)
+    CSRF_TRUSTED_ORIGINS.append(f"https://{RENDER_HOST}")
+
 INSTALLED_APPS = [
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -119,7 +125,14 @@ TOKEN_TTL_HOURS = int(os.environ.get("TOKEN_TTL_HOURS", 12))
 # Telegram
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_BOT_USERNAME = os.environ.get("TELEGRAM_BOT_USERNAME", "")
-PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "http://localhost:8000").rstrip("/")
+PUBLIC_BASE_URL = os.environ.get(
+    "PUBLIC_BASE_URL", f"https://{RENDER_HOST}" if RENDER_HOST else "http://localhost:8000").rstrip("/")
+# Webhook rejimi (Render bepul tarifida alohida bot jarayoni yo'q)
+# Telegram secret_token faqat A-Z, a-z, 0-9, _ va - belgilarini qabul qiladi
+TELEGRAM_WEBHOOK_SECRET = "".join(
+    c for c in os.environ.get("TELEGRAM_WEBHOOK_SECRET", "") if c.isascii() and (c.isalnum() or c in "_-"))[:256]
+# Tashqi cron (masalan cron-job.org) kunlik ishlarni shu kalit bilan chaqiradi
+CRON_SECRET = os.environ.get("CRON_SECRET", "")
 
 # NFR-04: zaxira nusxa
 BACKUP_DIR = Path(os.environ.get("BACKUP_DIR", BASE_DIR / "backups"))

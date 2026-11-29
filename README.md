@@ -35,6 +35,12 @@ Zaxira nusxalar `backups` volume'ida (`/backups/smartlibrary-YYYYMMDD.dump`), ox
 docker compose exec -T db pg_restore -U smartlib -d smartlib --clean < smartlibrary-20261129.dump
 ```
 
+## Render.com'ga bepul joylash
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Tolibj5j/SmartLibarary)
+
+Qadamma-qadam: `docs/RENDER.md`. Bepul tarifda baza 30 kunda o'chadi, shuning uchun bu sinash va ko'rsatish uchun.
+
 ## Lokal ishlab chiqish
 
 ```bash
