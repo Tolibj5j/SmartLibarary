@@ -66,7 +66,15 @@ Bepul tarifda server uxlab qolgani uchun eslatmalarni tashqi xizmat chaqiradi:
 
 Bir kunda bir necha marta chaqirilsa ham, o'quvchiga bir kunda bitta eslatma boradi.
 
-## 7. Yangilanishlar
+## 7. Katta demo ma'lumotlar (ixtiyoriy)
+
+29 ta muassasa (maktab, litsey, kollej, OTM, xususiy maktab, kutubxona markazi), har birida 100–500 o'quvchi va 1 yillik tarix:
+
+1. **Environment** → **Add Environment Variable** → `SEED_LARGE` = `1`. `DEMO_PASSWORD` ham to'ldirilgan bo'lishi kerak.
+2. **Save Changes**. Xizmat qayta ishga tushadi, ma'lumotlar fonda yoziladi (logda `Katta demo ma'lumotlar yaratilmoqda…` va har muassasa uchun qator chiqadi, oxirida `Tayyor`).
+3. Loginlar ro'yxati: `docs/DEMO_DATA.md`.
+
+## 8. Yangilanishlar
 
 `main` branchiga yangi kod qo'shilsa, Render uni o'zi qayta yig'ib joylaydi.
 

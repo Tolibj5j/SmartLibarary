@@ -149,7 +149,7 @@ class MemberViewSet(RoleMixin, mixins.ListModelMixin, mixins.RetrieveModelMixin,
 
     def get_queryset(self):
         qs = Member.objects.filter(org=self.org).annotate(
-            open_loans=Count("loans", filter=Q(loans__returned_at__isnull=True)))
+            open_loans=Count("loans", filter=Q(loans__returned_at__isnull=True))).order_by("full_name", "id")
         q = self.request.query_params.get("q", "").strip()
         if q:
             qs = qs.filter(Q(full_name__icontains=q) | Q(card_number=q) | Q(phone__icontains=q) |
