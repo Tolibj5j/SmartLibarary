@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SmartLibrary Mini App</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/app.css">
+<style>
+body{background:var(--tg-theme-bg-color,var(--bg));color:var(--tg-theme-text-color,var(--ink))}
+main{max-width:520px;padding:12px}
+.bub{background:var(--tg-theme-secondary-bg-color,var(--cd));border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.bk{cursor:pointer;display:flex;gap:10px}.bk img{width:48px;height:68px;object-fit:cover;border-radius:4px;flex:none}
+.cr{display:flex;align-items:center;gap:8px;font-size:13px}.cr span{width:110px;color:var(--mu)}
+</style>
+</head>
+<body>
+<main><div class="nv" style="padding:0 0 10px;border:0"><button class="b on" id="t_cat" onclick="tab('cat')">Katalog</button><button class="b" id="t_my" onclick="tab('my')">Mening kitoblarim</button></div><div id="msg"></div><div id="v"><p class="mu">Yuklanmoqda…</p></div></main>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const TG = window.Telegram && Telegram.WebApp;
+if (TG) { TG.ready(); TG.expand(); }
+const INIT = TG ? TG.initData : '';
+const dt = s => new Date(s).toLocaleDateString('uz-UZ', {day: '2-digit', month: '2-digit', year: 'numeric'});
+let Q = '', CUR = 'cat';
+async function api(p, method = 'GET') {
+  const r = await fetch('/api/miniapp/' + p, {method, headers: {'X-Telegram-Init-Data': INIT}});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.detail || 'Xato');
+  return d;
+}
+const say = (ok, t) => { $('#msg').innerHTML = t ? `<div class="m ${ok ? 'ok' : 'er'}">${esc(t)}</div>` : ''; };
+const stars = r => r ? `${r.avg.toFixed(1)} ★ <span class="mu">(${r.n})</span>` : '<span class="mu">baho yo\'q</span>';
+function tab(t) { CUR = t; $('#t_cat').classList.toggle('on', t === 'cat'); $('#t_my').classList.toggle('on', t === 'my'); say(0, ''); t === 'cat' ? catalog() : my(); }
+async function catalog() {
+  const v = $('#v');
+  v.innerHTML = `<form onsubmit="event.preventDefault();Q=$('#q').value;catalog()" class="g" style="margin-bottom:10px"><input id="q" class="in" style="flex:1" placeholder="Kitob yoki muallif" value="${esc(Q)}"><button class="b">Qidirish</button></form><div id="list"><p class="mu">Yuklanmoqda…</p></div>`;
+  try {
+    const B = await api('books?q=' + encodeURIComponent(Q));
+    $('#list').innerHTML = B.map(b => `<div class="bub bk" onclick="book(${b.id})">${b.cover_url ? `<img src="${esc(b.cover_url)}" alt="" referrerpolicy="no-referrer">` : ''}<div><b>${esc(b.title)}</b><br><span class="mu">${esc(b.authors)}</span><br>${stars(b.rating)} · ${b.available ? b.available + ' ta mavjud' : 'band'}</div></div>`).join('') || '<p class="mu">Topilmadi</p>';
+  } catch (e) { $('#list').innerHTML = ''; say(0, e.message); }
+}
+async function book(id) {
+  try {
+    const b = await api('books/' + id), r = b.rating;
+    $('#v').innerHTML = `<div class="bub"><b style="font-size:18px">${esc(b.title)}</b><div class="mu">${esc(b.authors)}${b.genre ? ' · ' + esc(b.genre) : ''}${b.year ? ' · ' + b.year : ''}</div><div style="font-size:20px;font-weight:800;margin:8px 0">${stars(r)}</div>${r ? b.criteria.map((c, i) => `<div class="cr"><span>${esc(c)}</span><div class="bar"><i style="width:${r.criteria[i] * 20}%"></i></div><b>${r.criteria[i].toFixed(1)}</b></div>`).join('') : ''}${b.description ? `<p>${esc(b.description).slice(0, 600)}</p>` : ''}</div>
+${b.reviews.map(x => `<div class="bub"><b>${esc(x.author)}</b> · ${x.average.toFixed(1)} ★<br>${esc(x.text) || '<span class="mu">(izohsiz)</span>'}</div>`).join('')}
+<div class="g"><button class="b bp" ${b.reserved || !b.total ? 'disabled' : ''} onclick="reserve(${b.id})">${b.reserved ? 'Band qilingan' : `Band qilish · ${b.available} nusxa mavjud`}</button><button class="b" onclick="catalog()">Orqaga</button></div>`;
+  } catch (e) { say(0, e.message); }
+}
+async function reserve(id) {
+  try { const r = await api(`books/${id}/reserve`, 'POST'); say(1, r.status === 'ready' ? `Kitob siz uchun ajratildi. ${dt(r.hold_until)} gacha olib keting` : 'Band qilindi. Kitob qaytganda botga xabar keladi'); book(id); }
+  catch (e) { say(0, e.message); }
+}
+async function my() {
+  try {
+    const m = await api('me');
+    $('#v').innerHTML = `<div class="bub"><b>${esc(m.full_name)}</b> · #${esc(m.card_number)}<br><span class="mu">${esc(m.org)}</span></div>
+${m.loans.map(l => `<div class="bub"><b>${esc(l.title)}</b><br>Muddat: ${dt(l.due_date)} — ${l.days_left < 0 ? `<span style="color:var(--rd)">${-l.days_left} kun kechikkan</span>` : l.days_left + ' kun qoldi'}</div>`).join('') || '<div class="bub">Qo\'lingizda kitob yo\'q</div>'}
+${m.points ? `<div class="bub">Jarima ballari: <b>${m.points}</b></div>` : ''}${m.unpaid ? `<div class="bub">To'lanmagan jarima: <b>${m.unpaid} so'm</b></div>` : ''}
+${m.reservations.map(r => `<div class="bub"><b>${esc(r.book_title)}</b><br>${r.status === 'ready' ? `Tayyor, ${dt(r.hold_until)} gacha olib keting` : 'Navbatda'}<br><button class="b" onclick="cancelRes(${r.id})">Bekor qilish</button></div>`).join('')}`;
+  } catch (e) { $('#v').innerHTML = ''; say(0, e.message); }
+}
+async function cancelRes(id) { try { await api(`reservations/${id}/cancel`, 'POST'); say(1, 'Bekor qilindi'); my(); } catch (e) { say(0, e.message); } }
+tab('cat');
+</script>
+</body>
+</html>
