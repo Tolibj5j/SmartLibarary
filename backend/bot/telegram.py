@@ -31,7 +31,8 @@ def inline(rows):
 
 
 def send_message(chat_id, text, reply_markup=None):
-    if not chat_id:
+    # Shaxsiy chat_id doim musbat. Manfiy = demo ma'lumot (seed_large), xabar yuborilmaydi.
+    if not chat_id or int(chat_id) < 0:
         return None
     payload = {"chat_id": chat_id, "text": text, "parse_mode": "HTML", "disable_web_page_preview": True}
     if reply_markup:

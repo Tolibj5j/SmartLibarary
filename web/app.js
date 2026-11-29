@@ -198,10 +198,10 @@ async function doLend() {
 
 SCREENS.ret = async () => {
   const st = S.p.state || 'open', q = S.p.q || '';
-  const loans = list(await api(`loans?state=${st}&q=${encodeURIComponent(q)}`));
+  const lres = await api(`loans?state=${st}&q=${encodeURIComponent(q)}&page=${S.p.page || 1}`), loans = list(lres);
   return `<h2>Qaytarish</h2><div class="c"><form class="g" onsubmit="event.preventDefault();doReturn(val('r_bc'))"><input id="r_bc" class="in" placeholder="Nusxa shtrix-kodi" autofocus>${scanBtn('r_bc', "()=>doReturn(val('r_bc'))")}<button class="b bp">Qabul qilish</button></form></div>
-<div class="c"><form class="g" onsubmit="event.preventDefault();S.p.q=val('r_q');draw()"><select class="in" onchange="S.p.state=this.value;draw()">${opt([['open', "Qo'ldagilar"], ['overdue', "Muddati o'tganlar"]], st)}</select><input id="r_q" class="in" placeholder="O'quvchi, kitob, karta" value="${esc(q)}"><button class="b">Qidirish</button></form></div>
-<div class="c sc"><table><tr><th>Kitob<th>O'quvchi<th>Muddat<th></tr>${loans.map(l => `<tr><td><b>${esc(l.book_title)}</b><br><span class="mu">${esc(l.barcode)}</span><td>${esc(l.member_name)}<br><span class="mu">#${esc(l.card_number)}</span><td>${dt(l.due_date)} ${daysTag(l.days_left)}<td><button class="b bp" data-bc="${esc(l.barcode)}" onclick="doReturn(this.dataset.bc)">Qabul qilish</button>`).join('') || empty(4)}</table></div>`;
+<div class="c"><form class="g" onsubmit="event.preventDefault();S.p.q=val('r_q');S.p.page=1;draw()"><select class="in" onchange="S.p.state=this.value;S.p.page=1;draw()">${opt([['open', "Qo'ldagilar"], ['overdue', "Muddati o'tganlar"]], st)}</select><input id="r_q" class="in" placeholder="O'quvchi, kitob, karta" value="${esc(q)}"><button class="b">Qidirish</button></form></div>
+<div class="c sc"><table><tr><th>Kitob<th>O'quvchi<th>Muddat<th></tr>${loans.map(l => `<tr><td><b>${esc(l.book_title)}</b><br><span class="mu">${esc(l.barcode)}</span><td>${esc(l.member_name)}<br><span class="mu">#${esc(l.card_number)}</span><td>${dt(l.due_date)} ${daysTag(l.days_left)}<td><button class="b bp" data-bc="${esc(l.barcode)}" onclick="doReturn(this.dataset.bc)">Qabul qilish</button>`).join('') || empty(4)}</table><div class="mu">${lres.count ?? loans.length} ta</div>${pager(lres)}</div>`;
 };
 async function doReturn(bc) {
   if (!bc) return note(0, 'Shtrix-kodni kiriting');
@@ -304,10 +304,10 @@ async function saveMember(id) { try { await api('members/' + id, {method: 'PATCH
 function toggleMember(id, on) { ask(on ? 'Faollashtirasizmi?' : 'Faolsizlantirasizmi?', on ? "O'quvchi yana kitob ola oladi." : "O'quvchi kitob ola olmaydi, ma'lumotlari saqlanadi.", async () => { await api('members/' + id, {method: 'PATCH', body: {is_active: on}}); refresh(1, 'Saqlandi'); }); }
 
 SCREENS.res = async () => {
-  const rs = list(await api('reservations'));
+  const rres = await api('reservations?page=' + (S.p.page || 1)), rs = list(rres);
   const books = S.p.bq ? list(await api('books?q=' + encodeURIComponent(S.p.bq))) : [];
   return `<h2>Band qilish</h2><div class="c"><b>Navbatga yozish</b><form class="g" style="margin-top:8px" onsubmit="event.preventDefault();S.p.bq=val('rs_q');S.p.card=val('rs_card');draw()"><input id="rs_card" class="in" placeholder="Karta raqami" value="${esc(S.p.card || '')}">${scanBtn('rs_card')}<input id="rs_q" class="in" placeholder="Kitob nomi" value="${esc(S.p.bq || '')}"><button class="b">Kitobni topish</button></form>${books.length ? `<div class="g" style="margin-top:8px"><select id="rs_b" class="in">${opt(books.map(b => [b.id, `${b.title} — ${b.available}/${b.total} mavjud`]))}</select><button class="b bp" onclick="addRes()">Band qilish</button></div>` : S.p.bq ? '<p class="mu">Kitob topilmadi</p>' : ''}</div>
-<div class="c sc"><table><tr><th>Kitob<th>O'quvchi<th>Holat<th>Yozilgan<th></tr>${rs.map(r => `<tr><td><b>${esc(r.book_title)}</b><td>${esc(r.member_name)} <span class="mu">#${esc(r.card_number)}</span><td>${r.status === 'ready' ? `<span class="tg">Tayyor: ${esc(r.held_barcode)}, ${dt(r.hold_until)} gacha</span>` : '<span class="tg w">Navbatda</span>'}<td>${dt(r.created_at)}<td><button class="b" onclick="cancelRes(${r.id})">Bekor qilish</button>`).join('') || empty(5, "Navbat bo'sh")}</table></div>`;
+<div class="c sc"><table><tr><th>Kitob<th>O'quvchi<th>Holat<th>Yozilgan<th></tr>${rs.map(r => `<tr><td><b>${esc(r.book_title)}</b><td>${esc(r.member_name)} <span class="mu">#${esc(r.card_number)}</span><td>${r.status === 'ready' ? `<span class="tg">Tayyor: ${esc(r.held_barcode)}, ${dt(r.hold_until)} gacha</span>` : '<span class="tg w">Navbatda</span>'}<td>${dt(r.created_at)}<td><button class="b" onclick="cancelRes(${r.id})">Bekor qilish</button>`).join('') || empty(5, "Navbat bo'sh")}</table>${pager(rres)}</div>`;
 };
 async function addRes() { const card = val('rs_card'); if (!card) return note(0, 'Karta raqamini kiriting'); try { const r = await api('reservations', {method: 'POST', body: {card, book: +val('rs_b')}}); S.p = {}; refresh(1, r.status === 'ready' ? `«${r.book_title}» ${r.held_barcode} nusxasi ${r.member_name} uchun ajratildi` : `«${r.book_title}» band qilindi. Kitob qaytganda xabar boradi`); } catch (e) { note(0, e.message); } }
 function cancelRes(id) { ask('Band qilishni bekor qilasizmi?', 'Nusxa navbatdagi o\'quvchiga o\'tadi.', async () => { await api(`reservations/${id}/cancel`, {method: 'POST'}); refresh(1, 'Bekor qilindi'); }); }
@@ -318,10 +318,10 @@ function penaltyTable(ps, actions) {
 }
 SCREENS.fin = async () => {
   const st = S.p.state || 'open';
-  const ps = list(await api('penalties?state=' + st));
+  const pres = await api('penalties?state=' + st + '&page=' + (S.p.page || 1)), ps = list(pres);
   const lib = isLib(), adm = isAdm();
   const act = p => (p.state === 'unpaid' && lib ? `<button class="b bp" onclick="payPen(${p.id},${p.amount})">To'landi</button> ` : '') + (adm && (p.state === 'unpaid' || p.state === 'points') ? `<button class="b" onclick="forgivePen(${p.id})">Kechirish</button>` : '');
-  return `<h2>Jarimalar</h2><div class="c"><select class="in" onchange="S.p.state=this.value;draw()">${opt([['open', 'Ochiq (ball va to\'lanmagan)'], ['unpaid', "To'lanmagan pul"], ['all', 'Hammasi']], st)}</select> <span class="mu">${adm ? 'Admin jarima va ballni kechiradi.' : "Kutubxonachi pul to'lovini qayd etadi."}</span></div><div class="c sc">${penaltyTable(ps, act)}</div>`;
+  return `<h2>Jarimalar</h2><div class="c"><select class="in" onchange="S.p.state=this.value;S.p.page=1;draw()">${opt([['open', 'Ochiq (ball va to\'lanmagan)'], ['unpaid', "To'lanmagan pul"], ['all', 'Hammasi']], st)}</select> <span class="mu">${adm ? 'Admin jarima va ballni kechiradi.' : "Kutubxonachi pul to'lovini qayd etadi."}</span></div><div class="c sc"><div class="mu">${pres.count ?? ps.length} ta</div>${penaltyTable(ps, act)}${pager(pres)}</div>`;
 };
 function payPen(id, amt) { ask("To'lovni qayd etasizmi?", `${fm(amt)} so'm naqd qabul qilindi deb belgilanadi.`, async () => { await api(`penalties/${id}/pay`, {method: 'POST'}); refresh(1, "To'lov qayd etildi"); }); }
 function forgivePen(id) {
@@ -332,19 +332,19 @@ async function doForgive(id) { const reason = val('fg_r'); $('#modal').innerHTML
 SCREENS.rev = async () => {
   if (!S.user.org.features.reviews) return `<h2>Sharhlar</h2><div class="c">Sharh va baholash Standart va Premium tariflarda bor.</div>`;
   const st = S.p.status ?? 'pending';
-  const rs = list(await api('reviews' + (st ? '?status=' + st : '')));
-  return `<h2>Sharhlar</h2><div class="c"><select class="in" onchange="S.p.status=this.value;draw()">${opt([['pending', 'Tasdiq kutayotganlar'], ['approved', "Ko'rinadiganlar"], ['hidden', 'Yashirilganlar'], ['', 'Hammasi']], st)}</select> <span class="mu">Sharh faqat ruxsat berilgandan keyin Mini App'da ko'rinadi.</span></div>
-<div class="c sc"><table><tr><th>Kitob<th>Baho<th>Sharh<th></tr>${rs.map(r => `<tr><td><b>${esc(r.book_title)}</b><br><span class="mu">${esc(r.author)} · ${dt(r.created_at)}</span><td>${r.average.toFixed(1)} ★<br><span class="mu">${r.scores.join(' · ')}</span><td>${esc(r.text) || '<span class="mu">(izohsiz)</span>'}<td><div class="g">${r.status !== 'approved' ? `<button class="b bp" onclick="modRev(${r.id},'approved')">Ko'rsatish</button>` : ''}${r.status !== 'hidden' ? `<button class="b" onclick="modRev(${r.id},'hidden')">Yashirish</button>` : ''}</div>`).join('') || empty(4)}</table></div>`;
+  const vres = await api('reviews?page=' + (S.p.page || 1) + (st ? '&status=' + st : '')), rs = list(vres);
+  return `<h2>Sharhlar</h2><div class="c"><select class="in" onchange="S.p.status=this.value;S.p.page=1;draw()">${opt([['pending', 'Tasdiq kutayotganlar'], ['approved', "Ko'rinadiganlar"], ['hidden', 'Yashirilganlar'], ['', 'Hammasi']], st)}</select> <span class="mu">Sharh faqat ruxsat berilgandan keyin Mini App'da ko'rinadi.</span></div>
+<div class="c sc"><table><tr><th>Kitob<th>Baho<th>Sharh<th></tr>${rs.map(r => `<tr><td><b>${esc(r.book_title)}</b><br><span class="mu">${esc(r.author)} · ${dt(r.created_at)}</span><td>${r.average.toFixed(1)} ★<br><span class="mu">${r.scores.join(' · ')}</span><td>${esc(r.text) || '<span class="mu">(izohsiz)</span>'}<td><div class="g">${r.status !== 'approved' ? `<button class="b bp" onclick="modRev(${r.id},'approved')">Ko'rsatish</button>` : ''}${r.status !== 'hidden' ? `<button class="b" onclick="modRev(${r.id},'hidden')">Yashirish</button>` : ''}</div>`).join('') || empty(4)}</table>${pager(vres)}</div>`;
 };
 async function modRev(id, status) { try { await api(`reviews/${id}/moderate`, {method: 'POST', body: {status}}); refresh(1, status === 'approved' ? "Sharh ko'rinadi" : 'Sharh yashirildi'); } catch (e) { note(0, e.message); } }
 
 SCREENS.wo = async () => {
   const st = S.p.status ?? 'pending';
-  const ws = list(await api('writeoffs' + (st ? '?status=' + st : '')));
+  const wres = await api('writeoffs?page=' + (S.p.page || 1) + (st ? '&status=' + st : '')), ws = list(wres);
   const lib = isLib(), adm = isAdm();
   return `<h2>Hisobdan chiqarish</h2>${lib ? `<div class="c"><b>So'rov yuborish</b> <span class="mu">(admin tasdiqlaydi)</span><div class="fg" style="margin-top:8px"><label class="mu">Shtrix-kod<span class="g" style="flex-wrap:nowrap"><input id="w_bc" class="in" style="flex:1">${scanBtn('w_bc')}</span></label><label class="mu">Sabab<select id="w_r" class="in">${opt([['lost', "Yo'qolgan"], ['damaged', 'Shikastlangan'], ['worn', 'Eskirgan'], ['other', 'Boshqa']])}</select></label><label class="mu">Izoh<input id="w_n" class="in"></label><button class="b bp" onclick="reqWo()">Yuborish</button></div></div>` : ''}
-<div class="c"><select class="in" onchange="S.p.status=this.value;draw()">${opt([['pending', 'Kutilmoqda'], ['approved', 'Tasdiqlangan'], ['rejected', 'Rad etilgan'], ['', 'Hammasi']], st)}</select></div>
-<div class="c sc"><table><tr><th>Nusxa<th>Sabab<th>Kim so'radi<th>Holat<th></tr>${ws.map(w => `<tr><td><b>${esc(w.barcode)}</b><br>${esc(w.book_title)}${w.copy_loaned ? '<br><span class="tg w">hozir berilgan</span>' : ''}<td>${esc(w.reason_label)}${w.note ? `<br><span class="mu">${esc(w.note)}</span>` : ''}<td>${esc(w.requested_by_name)}<br><span class="mu">${dt(w.created_at)}</span><td>${esc(w.status_label)}<td>${adm && w.status === 'pending' ? `<div class="g"><button class="b bp" onclick="decideWo(${w.id},1,${w.copy_loaned})">Tasdiqlash</button><button class="b" onclick="decideWo(${w.id},0)">Rad etish</button></div>` : ''}`).join('') || empty(5)}</table></div>`;
+<div class="c"><select class="in" onchange="S.p.status=this.value;S.p.page=1;draw()">${opt([['pending', 'Kutilmoqda'], ['approved', 'Tasdiqlangan'], ['rejected', 'Rad etilgan'], ['', 'Hammasi']], st)}</select></div>
+<div class="c sc"><table><tr><th>Nusxa<th>Sabab<th>Kim so'radi<th>Holat<th></tr>${ws.map(w => `<tr><td><b>${esc(w.barcode)}</b><br>${esc(w.book_title)}${w.copy_loaned ? '<br><span class="tg w">hozir berilgan</span>' : ''}<td>${esc(w.reason_label)}${w.note ? `<br><span class="mu">${esc(w.note)}</span>` : ''}<td>${esc(w.requested_by_name)}<br><span class="mu">${dt(w.created_at)}</span><td>${esc(w.status_label)}<td>${adm && w.status === 'pending' ? `<div class="g"><button class="b bp" onclick="decideWo(${w.id},1,${w.copy_loaned})">Tasdiqlash</button><button class="b" onclick="decideWo(${w.id},0)">Rad etish</button></div>` : ''}`).join('') || empty(5)}</table>${pager(wres)}</div>`;
 };
 async function reqWo() { const barcode = val('w_bc'); if (!barcode) return note(0, 'Shtrix-kodni kiriting'); try { await api('writeoffs', {method: 'POST', body: {barcode, reason: val('w_r'), note: val('w_n')}}); refresh(1, "So'rov adminga yuborildi"); } catch (e) { note(0, e.message); } }
 function decideWo(id, ok, loaned) { ask(ok ? 'Hisobdan chiqarasizmi?' : 'Rad etasizmi?', ok ? 'Nusxa katalogdan chiqariladi va berib bo\'lmaydi.' + (loaned ? " Nusxa hozir o'quvchida: berish «yo'qolgan» deb yopiladi." : '') : "So'rov rad etiladi.", async () => { await api(`writeoffs/${id}/${ok ? 'approve' : 'reject'}`, {method: 'POST'}); refresh(1, ok ? 'Hisobdan chiqarildi' : 'Rad etildi'); }); }
@@ -477,10 +477,10 @@ SCREENS.plan = async () => {
 function savePlan(p) { const g = k => val(`pl_${k}_${p}`) === '' ? null : +val(`pl_${k}_${p}`); ask('Limitlarni saqlaysizmi?', 'Yangi limitlar darhol ishlaydi.', async () => { await api('platform/plans/' + p, {method: 'PATCH', body: {max_members: g('m'), max_copies: g('c'), price: g('p')}}); refresh(1, 'Saqlandi'); }); }
 
 SCREENS.pay = async () => {
-  const [P, O] = await Promise.all([api('platform/payments'), api('platform/orgs')]);
+  const [P, O] = await Promise.all([api('platform/payments?page=' + (S.p.page || 1)), api('platform/orgs')]);
   const rows = list(P);
   return `<h2>To'lovlar</h2><div class="c"><b>To'lovni qayd etish</b><div class="fg" style="margin-top:8px"><label class="mu">Muassasa<select id="py_o" class="in">${opt(O.map(o => [o.id, o.name]))}</select></label><label class="mu">Summa (so'm)<input id="py_a" class="in" type="number"></label><label class="mu">Davr / izoh<input id="py_n" class="in" placeholder="2026-2027 o'quv yili"></label><label class="mu">Sana<input id="py_d" class="in" type="date" value="${new Date().toISOString().slice(0, 10)}"></label><button class="b bp" onclick="addPay()">Saqlash</button></div></div>
-<div class="c sc"><table><tr><th>Sana<th>Muassasa<th>Summa<th>Izoh</tr>${rows.map(p => `<tr><td>${dt(p.paid_at)}<td>${esc(p.org_name)}<td>${fm(p.amount)} so'm<td>${esc(p.period_note)}`).join('') || empty(4)}</table></div>`;
+<div class="c sc"><table><tr><th>Sana<th>Muassasa<th>Summa<th>Izoh</tr>${rows.map(p => `<tr><td>${dt(p.paid_at)}<td>${esc(p.org_name)}<td>${fm(p.amount)} so'm<td>${esc(p.period_note)}`).join('') || empty(4)}</table>${pager(P)}</div>`;
 };
 function addPay() { const body = {org: +val('py_o'), amount: +val('py_a'), period_note: val('py_n'), paid_at: val('py_d')}; if (!body.amount) return note(0, 'Summani kiriting'); ask("To'lovni saqlaysizmi?", `${fm(body.amount)} so'm qayd etiladi.`, async () => { await api('platform/payments', {method: 'POST', body}); refresh(1, "To'lov qayd etildi"); }); }
 

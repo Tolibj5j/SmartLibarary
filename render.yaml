@@ -27,6 +27,9 @@ services:
         sync: false
       - key: DEMO_PASSWORD
         sync: false
+      # 1 bo'lsa: 29 ta muassasa bilan katta demo ma'lumot (docs/DEMO_DATA.md)
+      - key: SEED_LARGE
+        sync: false
       - key: TELEGRAM_BOT_TOKEN
         sync: false
       - key: TELEGRAM_BOT_USERNAME
