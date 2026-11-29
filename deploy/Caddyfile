@@ -1,0 +1,5 @@
+# DOMAIN haqiqiy domen bo'lsa, Caddy Let's Encrypt sertifikatini o'zi oladi (NFR-02: HTTPS).
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy web:8000
+}
