@@ -5,6 +5,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from accounts import views as acc
+from bot import hooks
 from bot import miniapp_views as mini
 from library import views as lib
 from orgs import views as orgs
@@ -59,6 +60,8 @@ api = [
     path("reports/<str:name>", rep.report),
     path("platform/stats", orgs.platform_stats),
     path("platform/log", orgs.platform_log),
+    path("telegram/webhook", hooks.telegram_webhook),
+    path("cron/daily", hooks.cron_daily),
     path("miniapp/me", mini.me),
     path("miniapp/books", mini.books),
     path("miniapp/books/<int:pk>", mini.book_detail),
