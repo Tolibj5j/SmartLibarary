@@ -231,3 +231,46 @@ class WriteOffRequest(OrgScoped):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class ScannedBookStatus(models.TextChoices):
+    """Mobil ilovadan skaner qilingan ISBN holati."""
+
+    PENDING = "pending", "Kutilmoqda"
+    PROCESSING = "processing", "Jarayonda"
+    COMPLETED = "completed", "Saqlangan"
+    REJECTED = "rejected", "Bekor qilingan"
+
+
+class ScannedBook(OrgScoped):
+    """Mobil ilovadan skaner qilingan ISBN navbati (Variant 2)."""
+
+    scanned_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name="scanned_books")
+    isbn = models.CharField(max_length=20)
+
+    # Google Books / Open Library dan avtomatik olingan malumotlar
+    google_data = models.JSONField(null=True, blank=True, help_text="API dan kelgan JSON: title, authors, ...")
+
+    # Status
+    status = models.CharField(max_length=12, choices=ScannedBookStatus.choices, default=ScannedBookStatus.PENDING)
+
+    # Desktop da kim saqladi
+    processed_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="processed_scans"
+    )
+    processed_at = models.DateTimeField(null=True, blank=True)
+
+    # Agar bekor qilingan bo'lsa, sababi
+    reject_reason = models.CharField(max_length=300, blank=True)
+
+    # Yaratilgan kitob (agar completed bo'lsa)
+    created_book = models.ForeignKey(Book, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["org", "status", "created_at"])]
+
+    def __str__(self):
+        return f"ISBN {self.isbn} - {self.get_status_display()}"

@@ -3,6 +3,7 @@
 View'lar faqat shu funksiyalarni chaqiradi, shuning uchun qoidalar bir joyda
 va testlarda to'g'ridan-to'g'ri tekshiriladi.
 """
+import requests
 from datetime import timedelta
 
 from django.db import IntegrityError, transaction
@@ -17,7 +18,7 @@ from config.exceptions import RuleError
 from orgs.models import FineType, PlanLimit
 
 from .models import (Book, Copy, CopyStatus, Loan, Member, Penalty, RatingSession, Reservation, ReservationStatus,
-                     Review, ReviewStatus, WriteOffRequest, WriteOffStatus)
+                     Review, ReviewStatus, WriteOffRequest, WriteOffStatus, ScannedBook, ScannedBookStatus)
 
 
 def _today():
@@ -428,3 +429,182 @@ def search_books(org, q="", genre=""):
         total=Count("copies", filter=~Q(copies__status=CopyStatus.WRITTEN_OFF), distinct=True),
         available=Count("copies", filter=Q(copies__status=CopyStatus.AVAILABLE), distinct=True),
     )
+
+
+# ---------- ISBN Scanner Queue (Mobile App → Desktop) ----------
+
+def fetch_isbn_data(isbn):
+    """Google Books va Open Library dan ISBN bo'yicha kitob malumotini olish."""
+    isbn_clean = isbn.replace("-", "").replace(" ", "")
+    
+    # 1. Google Books API
+    try:
+        url = f"https://www.googleapis.com/books/v1/volumes?q=isbn:{isbn_clean}"
+        resp = requests.get(url, timeout=5)
+        if resp.status_code == 200:
+            data = resp.json()
+            if data.get("totalItems", 0) > 0:
+                item = data["items"][0]
+                vol = item.get("volumeInfo", {})
+                return {
+                    "source": "google",
+                    "title": vol.get("title", ""),
+                    "authors": ", ".join(vol.get("authors", [])),
+                    "publisher": vol.get("publisher", ""),
+                    "published_date": vol.get("publishedDate", ""),
+                    "pages": vol.get("pageCount"),
+                    "language": vol.get("language", ""),
+                    "description": vol.get("description", ""),
+                    "thumbnail": vol.get("imageLinks", {}).get("thumbnail", ""),
+                    "categories": ", ".join(vol.get("categories", [])),
+                }
+    except Exception as e:
+        pass  # Fallback to Open Library
+    
+    # 2. Open Library API
+    try:
+        url = f"https://openlibrary.org/api/books?bibkeys=ISBN:{isbn_clean}&format=json&jscmd=data"
+        resp = requests.get(url, timeout=5)
+        if resp.status_code == 200:
+            data = resp.json()
+            key = f"ISBN:{isbn_clean}"
+            if key in data:
+                book = data[key]
+                return {
+                    "source": "openlibrary",
+                    "title": book.get("title", ""),
+                    "authors": ", ".join([a.get("name", "") for a in book.get("authors", [])]),
+                    "publisher": ", ".join([p.get("name", "") for p in book.get("publishers", [])]),
+                    "published_date": book.get("publish_date", ""),
+                    "pages": book.get("number_of_pages"),
+                    "language": "",
+                    "description": book.get("notes", ""),
+                    "thumbnail": book.get("cover", {}).get("medium", ""),
+                    "categories": ", ".join([s.get("name", "") for s in book.get("subjects", [])[:3]]),
+                }
+    except Exception:
+        pass
+    
+    return None
+
+
+def scan_isbn(user, isbn):
+    """Mobil ilovadan ISBN skaner qilish - navbatga qo'shish."""
+    isbn_clean = isbn.replace("-", "").replace(" ", "")
+    
+    # Google Books dan malumot olish
+    google_data = fetch_isbn_data(isbn_clean)
+    
+    # Navbatga qo'shish
+    scanned = ScannedBook.objects.create(
+        org=user.org,
+        scanned_by=user,
+        isbn=isbn_clean,
+        google_data=google_data,
+        status=ScannedBookStatus.PENDING,
+    )
+    
+    log(user, "isbn_scanned", f"ISBN {isbn_clean} skaner qilindi (navbatga qo'shildi)", target=scanned)
+    
+    return scanned
+
+
+def get_scan_queue(org, status=None):
+    """Desktop uchun skaner qilingan ISBN navbatini ko'rish."""
+    qs = ScannedBook.objects.filter(org=org)
+    if status:
+        qs = qs.filter(status=status)
+    return qs.select_related("scanned_by", "processed_by", "created_book").order_by("-created_at")
+
+
+def process_scan(user, scan_id, book_data, copies_count=1, shelf_code=""):
+    """Desktop dan skaner qilingan ISBN ni qayta ishlash va kitob yaratish.
+    
+    Args:
+        user: Kutubxonachi (desktop)
+        scan_id: ScannedBook ID
+        book_data: dict {title, authors, genre, publisher, year, pages, language, description, cover_url}
+        copies_count: Nechta nusxa yaratish
+        shelf_code: Javon kodi (barcha nusxalar uchun)
+    
+    Returns:
+        (book, copies): Yaratilgan Book va Copy'lar ro'yxati
+    """
+    scanned = ScannedBook.objects.select_for_update().get(id=scan_id, org=user.org)
+    
+    if scanned.status != ScannedBookStatus.PENDING:
+        raise RuleError(f"Bu ISBN allaqachon {scanned.get_status_display()}")
+    
+    # Status o'zgartirish
+    scanned.status = ScannedBookStatus.PROCESSING
+    scanned.save()
+    
+    try:
+        with transaction.atomic():
+            # Kitob yaratish
+            book = Book.objects.create(
+                org=user.org,
+                isbn=scanned.isbn,
+                title=book_data.get("title", ""),
+                authors=book_data.get("authors", ""),
+                genre=book_data.get("genre", ""),
+                publisher=book_data.get("publisher", ""),
+                year=book_data.get("year"),
+                pages=book_data.get("pages"),
+                language=book_data.get("language", ""),
+                description=book_data.get("description", ""),
+                cover_url=book_data.get("cover_url", ""),
+            )
+            
+            # Copy limit tekshirish
+            check_copy_limit(user.org, copies_count)
+            
+            # Nusxalar yaratish
+            barcodes = _next_barcodes(user.org, copies_count)
+            copies = []
+            for barcode in barcodes:
+                copy = Copy.objects.create(
+                    org=user.org,
+                    book=book,
+                    barcode=barcode,
+                    status=CopyStatus.AVAILABLE,
+                )
+                copies.append(copy)
+            
+            # Scan yakunlash
+            scanned.status = ScannedBookStatus.COMPLETED
+            scanned.processed_by = user
+            scanned.processed_at = timezone.now()
+            scanned.created_book = book
+            scanned.save()
+            
+            log(user, "scan_processed", f"ISBN {scanned.isbn} qayta ishlandi: {book.title} ({copies_count} nusxa)", target=book)
+            
+            # Agar bu kitobga rezervatsiya bo'lsa, avtomatik hold qilish
+            assign_holds(user.org, book)
+            
+            return book, copies
+    
+    except Exception as e:
+        # Xato bo'lsa, status qaytarish
+        scanned.status = ScannedBookStatus.PENDING
+        scanned.save()
+        raise
+
+
+def reject_scan(user, scan_id, reason):
+    """Desktop dan skaner qilingan ISBN ni bekor qilish."""
+    scanned = ScannedBook.objects.select_for_update().get(id=scan_id, org=user.org)
+    
+    if scanned.status not in [ScannedBookStatus.PENDING, ScannedBookStatus.PROCESSING]:
+        raise RuleError(f"Bu ISBN allaqachon {scanned.get_status_display()}")
+    
+    scanned.status = ScannedBookStatus.REJECTED
+    scanned.processed_by = user
+    scanned.processed_at = timezone.now()
+    scanned.reject_reason = reason
+    scanned.save()
+    
+    log(user, "scan_rejected", f"ISBN {scanned.isbn} bekor qilindi: {reason}", target=scanned)
+    
+    return scanned

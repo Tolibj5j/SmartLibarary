@@ -43,8 +43,8 @@ const S = {user: null, role: null, tab: null, p: {}, msg: null, tmp: null};
 const ROLE_LABEL = {super: 'Super-admin', admin: 'Admin', librarian: 'Kutubxonachi'};
 const NAV = {
   super: [['org', 'Muassasalar'], ['plan', 'Tariflar'], ['pay', "To'lovlar"], ['stat', 'Statistika'], ['plog', 'Jurnal'], ['sa', 'Super-adminlar'], ['tic', 'Murojaatlar']],
-  admin: [['dash', 'Bosh sahifa'], ['rep', 'Hisobotlar'], ['staff', 'Xodimlar'], ['fin', 'Jarimalar'], ['wo', 'Hisobdan chiqarish'], ['set', 'Sozlamalar'], ['log', 'Jurnal'], ['tic', 'Murojaatlar']],
-  librarian: [['lend', 'Berish'], ['ret', 'Qaytarish'], ['cat', 'Katalog'], ['mem', "O'quvchilar"], ['res', 'Band qilish'], ['fin', 'Jarimalar'], ['rev', 'Sharhlar'], ['wo', 'Hisobdan chiqarish']],
+  admin: [['dash', 'Bosh sahifa'], ['rep', 'Hisobotlar'], ['staff', 'Xodimlar'], ['fin', 'Jarimalar'], ['wo', 'Hisobdan chiqarish'], ['scan', '📱 ISBN Navbati'], ['set', 'Sozlamalar'], ['log', 'Jurnal'], ['tic', 'Murojaatlar']],
+  librarian: [['lend', 'Berish'], ['ret', 'Qaytarish'], ['cat', 'Katalog'], ['mem', "O'quvchilar"], ['res', 'Band qilish'], ['fin', 'Jarimalar'], ['rev', 'Sharhlar'], ['wo', 'Hisobdan chiqarish'], ['scan', '📱 ISBN Navbati']],
 };
 let drawId = 0;
 function msgHtml() { return S.msg ? `<div class="m ${S.msg.ok ? 'ok' : 'er'}" role="status">${S.msg.html ? S.msg.t : esc(S.msg.t)}</div>` : ''; }
@@ -512,3 +512,179 @@ function toggleSA(id, on) { ask(on ? 'Faollashtirasizmi?' : "O'chirasizmi?", '',
   S.tab = (location.hash || '').slice(1);
   draw();
 })();
+
+
+/* ---------- ISBN Scanner Queue (Mobil ilovadan skaner qilingan ISBN navbati) ---------- */
+
+// NAV ichiga qo'shish kerak: librarian va admin uchun
+// NAV.librarian.push(['scan', 'ISBN Navbati']);
+// NAV.admin.push(['scan', 'ISBN Navbati']);
+
+async function scanScreen() {
+  const filter = S.p.f || 'pending';
+  const list = await api(`library/scan-queue?status=${filter}`);
+  
+  if (list.length === 0) {
+    return `<div class="hd"><h3>📱 ISBN Scanner Navbati</h3></div>
+<div class="g" style="margin-bottom:16px">
+  <button class="b ${filter === 'pending' ? 'bp' : ''}" onclick="go('scan', {f:'pending'})">Kutilmoqda</button>
+  <button class="b ${filter === 'completed' ? 'bp' : ''}" onclick="go('scan', {f:'completed'})">Saqlangan</button>
+  <button class="b ${filter === 'rejected' ? 'bp' : ''}" onclick="go('scan', {f:'rejected'})">Bekor qilingan</button>
+  <button class="b ${filter === 'all' ? 'bp' : ''}" onclick="go('scan', {f:''})">Barchasi</button>
+</div>
+<p class="mu">📭 Hech narsa yo'q. Mobil ilovada kutubxonachi ISBN skaner qilganda bu yerda ko'rinadi.</p>`;
+  }
+  
+  const rows = list.map(s => {
+    const title = s.google_data?.title || 'Malumot topilmadi';
+    const authors = s.google_data?.authors || '—';
+    const statusColor = {pending: 'orange', processing: 'blue', completed: 'green', rejected: 'red'}[s.status] || 'gray';
+    
+    return `<tr onclick="openScanModal(${s.id})" style="cursor:pointer">
+      <td>${esc(s.isbn)}</td>
+      <td><b>${esc(title)}</b><br><small>${esc(authors)}</small></td>
+      <td><span style="color:${statusColor};font-weight:bold">${esc(s.status_label)}</span></td>
+      <td>${esc(s.scanned_by?.full_name || '—')}</td>
+      <td>${dtt(s.created_at)}</td>
+    </tr>`;
+  }).join('');
+  
+  return `<div class="hd"><h3>📱 ISBN Scanner Navbati</h3><div class="g"><button class="b" onclick="go('scan', {f:'pending'})">🔄 Yangilash</button></div></div>
+<div class="g" style="margin-bottom:16px">
+  <button class="b ${filter === 'pending' ? 'bp' : ''}" onclick="go('scan', {f:'pending'})">Kutilmoqda (${list.filter(s => s.status === 'pending').length})</button>
+  <button class="b ${filter === 'completed' ? 'bp' : ''}" onclick="go('scan', {f:'completed'})">Saqlangan</button>
+  <button class="b ${filter === 'rejected' ? 'bp' : ''}" onclick="go('scan', {f:'rejected'})">Bekor qilingan</button>
+  <button class="b ${filter === '' ? 'bp' : ''}" onclick="go('scan', {f:''})">Barchasi</button>
+</div>
+<table class="t"><thead><tr><th>ISBN</th><th>Kitob malumoti</th><th>Holat</th><th>Skaner qildi</th><th>Vaqt</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+async function openScanModal(scanId) {
+  const scan = await api(`library/scan-queue/${scanId}`);
+  const g = scan.google_data || {};
+  
+  const canProcess = scan.status === 'pending' && S.role !== 'admin';  // faqat librarian
+  const canReject = scan.status === 'pending';
+  
+  const modalContent = `<div class="ov" role="dialog" aria-modal="true"><div class="md" style="max-width:700px;max-height:90vh;overflow-y:auto">
+    <div class="g" style="justify-content:space-between;align-items:start">
+      <div>
+        <b style="font-size:18px">ISBN: ${esc(scan.isbn)}</b>
+        <p style="margin:4px 0;color:gray">Skaner qildi: ${esc(scan.scanned_by?.full_name || '—')} (${dtt(scan.created_at)})</p>
+      </div>
+      <button class="b" onclick="$('#modal').innerHTML=''" style="font-size:20px">✕</button>
+    </div>
+    
+    ${scan.status === 'completed' ? `<div class="m ok">✅ Saqlangan! Kitob ID: <a href="#" onclick="go('cat',{id:${scan.created_book_id}});$('#modal').innerHTML=''">${scan.created_book_id}</a></div>` : ''}
+    ${scan.status === 'rejected' ? `<div class="m er">❌ Bekor qilingan: ${esc(scan.reject_reason)}</div>` : ''}
+    
+    <hr style="margin:16px 0">
+    
+    <h4 style="margin-bottom:8px">📚 Google Books / Open Library dan:</h4>
+    ${g.source ? `<p class="mu">Manba: <b>${g.source === 'google' ? 'Google Books' : 'Open Library'}</b></p>` : ''}
+    ${g.thumbnail ? `<img src="${esc(g.thumbnail)}" alt="Cover" style="max-width:120px;max-height:180px;margin:8px 0">` : ''}
+    
+    <form id="scanForm" onsubmit="processScan(event, ${scanId})" class="fg" style="grid-template-columns:1fr;gap:12px">
+      <label class="mu">Kitob nomi <span style="color:red">*</span>
+        <input class="in" name="title" value="${esc(g.title || '')}" required ${canProcess ? '' : 'readonly'}>
+      </label>
+      
+      <label class="mu">Muallif(lar)
+        <input class="in" name="authors" value="${esc(g.authors || '')}${ canProcess ? '' : ' readonly'}">
+      </label>
+      
+      <div class="g" style="grid-template-columns:1fr 1fr">
+        <label class="mu">Janr
+          <input class="in" name="genre" value="${esc(g.categories || '')}" placeholder="Badiiy adabiyot" ${canProcess ? '' : 'readonly'}>
+        </label>
+        <label class="mu">Til
+          <input class="in" name="language" value="${esc(g.language || 'uz')}" ${canProcess ? '' : 'readonly'}>
+        </label>
+      </div>
+      
+      <div class="g" style="grid-template-columns:1fr 1fr 1fr">
+        <label class="mu">Nashriyot
+          <input class="in" name="publisher" value="${esc(g.publisher || '')}" ${canProcess ? '' : 'readonly'}>
+        </label>
+        <label class="mu">Yil
+          <input class="in" type="number" name="year" value="${esc(g.published_date?.match(/\\d{4}/)?.[0] || '')}" ${canProcess ? '' : 'readonly'}>
+        </label>
+        <label class="mu">Sahifalar
+          <input class="in" type="number" name="pages" value="${esc(g.pages || '')}" ${canProcess ? '' : 'readonly'}>
+        </label>
+      </div>
+      
+      <label class="mu">Izoh
+        <textarea class="in" name="description" rows="3" ${canProcess ? '' : 'readonly'}>${esc(g.description || '')}</textarea>
+      </label>
+      
+      ${g.thumbnail ? `<input type="hidden" name="cover_url" value="${esc(g.thumbnail)}">` : ''}
+      
+      ${canProcess ? `<hr style="margin:8px 0">
+      
+      <h4 style="margin-bottom:8px">📦 Nusxalar</h4>
+      <div class="g" style="grid-template-columns:1fr 1fr">
+        <label class="mu">Nechta nusxa <span style="color:red">*</span>
+          <input class="in" type="number" name="copies_count" value="1" min="1" max="100" required>
+        </label>
+        <label class="mu">Javon kodi (ixtiyoriy)
+          <input class="in" name="shelf_code" placeholder="A-15-3">
+        </label>
+      </div>
+      
+      <div class="g" style="justify-content:flex-end;margin-top:12px">
+        <button type="button" class="b" onclick="$('#modal').innerHTML=''">Yopish</button>
+        ${canReject ? `<button type="button" class="b" onclick="rejectScan(${scanId})" style="background:#dc3545;color:white">❌ Bekor qilish</button>` : ''}
+        <button type="submit" class="b bp">✅ Saqlash</button>
+      </div>` : `<div class="g" style="justify-content:flex-end;margin-top:12px">
+        <button type="button" class="b" onclick="$('#modal').innerHTML=''">Yopish</button>
+      </div>`}
+    </form>
+  </div></div>`;
+  
+  $('#modal').innerHTML = modalContent;
+}
+
+async function processScan(e, scanId) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const data = {
+    title: fd.get('title'),
+    authors: fd.get('authors'),
+    genre: fd.get('genre'),
+    publisher: fd.get('publisher'),
+    year: fd.get('year') ? parseInt(fd.get('year')) : null,
+    pages: fd.get('pages') ? parseInt(fd.get('pages')) : null,
+    language: fd.get('language'),
+    description: fd.get('description'),
+    cover_url: fd.get('cover_url'),
+    copies_count: parseInt(fd.get('copies_count')),
+    shelf_code: fd.get('shelf_code'),
+  };
+  
+  try {
+    const result = await api(`library/scan-queue/${scanId}/process`, {method: 'POST', body: data});
+    $('#modal').innerHTML = '';
+    note(1, `✅ Saqlandi! Kitob: "${result.book.title}" (${result.copies.length} nusxa)`);
+    go('scan', S.p);
+  } catch (e) {
+    note(0, e.message);
+  }
+}
+
+async function rejectScan(scanId) {
+  const reason = prompt('Bekor qilish sababi:');
+  if (!reason || !reason.trim()) return;
+  
+  try {
+    await api(`library/scan-queue/${scanId}/reject`, {method: 'POST', body: {reason: reason.trim()}});
+    $('#modal').innerHTML = '';
+    note(1, '❌ Bekor qilindi');
+    go('scan', S.p);
+  } catch (e) {
+    note(0, e.message);
+  }
+}
+
+// SCREENS obyektiga qo'shamiz:
+SCREENS.scan = scanScreen;

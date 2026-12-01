@@ -10,8 +10,9 @@ Ishlaydigan tizim: Django REST API + PostgreSQL, xodimlar veb-ilovasi, Telegram 
 
 | Papka | Nima bor |
 |---|---|
-| `backend/` | Django loyihasi: `accounts` (xodimlar, kirish), `orgs` (muassasa, tarif, sozlama, murojaat), `library` (katalog, o'quvchi, berish, jarima, band qilish, sharh, hisobdan chiqarish), `reports`, `bot` (Telegram bot va Mini App API), `audit` (jurnal), `tests/`. |
+| `backend/` | Django loyihasi: `accounts` (xodimlar, kirish), `orgs` (muassasa, tarif, sozlama, murojaat), `library` (katalog, o'quvchi, berish, jarima, band qilish, sharh, hisobdan chiqarish, **ISBN skaner navbati**), `reports`, `bot` (Telegram bot va Mini App API), `audit` (jurnal), `tests/`. |
 | `web/` | Xodimlar veb-ilovasi (`app.html`, `app.js`) va Telegram Mini App (`miniapp.html`). Prototip dizayni asosida, ma'lumotlar API'dan. |
+| `mobile/` | **React Native mobil ilova** (Expo): ISBN barcode skaner, navbatga yuborish. Batafsil: `MOBILE_SCANNER.md` |
 | `prototype/` | Dastlabki bosiladigan prototip (ma'lumotlar uydirma, API'ga ulanmagan). |
 | `demo/` | Telefon kamerasi bilan shtrix-kod skaneri demosi. |
 | `docs/` | Rollar, qarorlar, API, UML va amaliy ishlar. |
@@ -65,6 +66,28 @@ Boshqa buyruqlar: `run_bot`, `run_scheduler`, `send_reminders` (bir marta), `bac
 3. Kutubxonachi o'quvchini ro'yxatga olganda bir martalik kod chiqadi. O'quvchi botga `/start KOD` yoki shunchaki kodni yuboradi.
 
 Bot: kitob qidirish va band qilish, «Qarzlarim», «Bandlarim», berilganda xabar, muddat eslatmasi (muddatdan 2 kun oldin, muddat kuni, 1 kun o'tganda, keyin har 7 kunda), band kitob tayyor bo'lganda xabar, qaytarilgach 5 mezon bo'yicha baholash.
+
+## 📱 Mobil ISBN Scanner (Yangi!)
+
+Kutubxonachi mobil ilovada ISBN skanerlaydi, desktop kompyuterda boshqa kutubxonachi navbatdan ko'rib kitob malumotlarini to'ldiradi va saqlaydi.
+
+**Workflow:**
+1. Mobil ilovada login (masalan: `chl145.kutubxonachi1`)
+2. ISBN ni kamera orqali skaner qilish (barcode)
+3. Server Google Books / Open Library dan avtomatik malumot oladi
+4. Desktop web ilovasida navbat paydo bo'ladi
+5. Desktop kutubxonachi: janr, nusxa soni, javon kodi ni qo'lda to'ldiradi
+6. Saqlash → Book + Copy'lar yaratiladi
+
+Batafsil: **[MOBILE_SCANNER.md](MOBILE_SCANNER.md)**
+
+```bash
+# Mobil ilovani ishga tushirish
+cd mobile
+npm install
+npx expo start
+# QR kodni Expo Go ilovasida skaner qiling
+```
 
 ## Standart qoidalar
 

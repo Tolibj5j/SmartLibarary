@@ -67,6 +67,12 @@ api = [
     path("miniapp/books/<int:pk>", mini.book_detail),
     path("miniapp/books/<int:pk>/reserve", mini.reserve),
     path("miniapp/reservations/<int:pk>/cancel", mini.cancel_reservation),
+    # ISBN Scanner Queue API
+    path("library/scan-isbn", lib.scan_isbn_view),
+    path("library/scan-queue", lib.scan_queue_view),
+    path("library/scan-queue/<int:scan_id>", lib.scan_detail_view),
+    path("library/scan-queue/<int:scan_id>/process", lib.process_scan_view),
+    path("library/scan-queue/<int:scan_id>/reject", lib.reject_scan_view),
     path("", include(router.urls)),
 ]
 
