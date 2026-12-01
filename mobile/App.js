@@ -4,7 +4,8 @@ import { Camera, CameraView } from 'expo-camera';
 import * as SecureStore from 'expo-secure-store';
 import { StatusBar } from 'expo-status-bar';
 
-const API_URL = 'https://smartlibrary.example.com/api';  // O'zgartiring!
+const API_URL = 'https://smartlibrary-aiyt.onrender.com/api';
+
 
 export default function App() {
   const [token, setToken] = useState(null);
