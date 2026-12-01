@@ -399,3 +399,187 @@ def org_audit(request):
         qs = qs.filter(Q(summary__icontains=p["q"]) | Q(actor_name__icontains=p["q"]))
     return Response([{"at": e.created_at, "actor": e.actor_name, "action": e.action, "summary": e.summary}
                      for e in qs[:300]])
+
+
+# ---------- ISBN Scanner Queue API ----------
+
+from .serializers import ScannedBookSerializer
+
+
+@api_view(["POST"])
+@permission_classes([IsOrgStaff])
+def scan_isbn_view(request):
+    """Mobil ilovadan ISBN skaner qilish (POST /api/library/scan-isbn/)
+    
+    Request body:
+        {
+            "isbn": "978-5-17-123456-7"
+        }
+    
+    Response:
+        {
+            "id": 123,
+            "isbn": "9785171234567",
+            "google_data": {...},
+            "status": "pending",
+            "created_at": "2026-11-29T12:34:56Z"
+        }
+    """
+    isbn = request.data.get("isbn", "").strip()
+    if not isbn:
+        return Response({"error": "ISBN kiritilmagan"}, status=status.HTTP_400_BAD_REQUEST)
+    
+    try:
+        scanned = services.scan_isbn(request.user, isbn)
+        return Response(ScannedBookSerializer(scanned).data, status=status.HTTP_201_CREATED)
+    except RuleError as e:
+        return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(["GET"])
+@permission_classes([IsOrgStaff])
+def scan_queue_view(request):
+    """Desktop uchun skaner qilingan ISBN navbati (GET /api/library/scan-queue/)
+    
+    Query params:
+        ?status=pending  (opsional: pending, processing, completed, rejected)
+    
+    Response:
+        [
+            {
+                "id": 123,
+                "isbn": "9785171234567",
+                "google_data": {...},
+                "status": "pending",
+                "scanned_by": {"id": 5, "username": "chl145.kutubxonachi1"},
+                "created_at": "2026-11-29T12:34:56Z"
+            },
+            ...
+        ]
+    """
+    status_filter = request.query_params.get("status")
+    queue = services.get_scan_queue(request.user.org, status=status_filter)
+    return Response(ScannedBookSerializer(queue, many=True).data)
+
+
+@api_view(["GET"])
+@permission_classes([IsOrgStaff])
+def scan_detail_view(request, scan_id):
+    """Bitta skaner qilingan ISBN haqida malumot (GET /api/library/scan-queue/<id>/)
+    
+    Response:
+        {
+            "id": 123,
+            "isbn": "9785171234567",
+            "google_data": {
+                "source": "google",
+                "title": "Yevgeniy Onegin",
+                "authors": "Pushkin A.S.",
+                "publisher": "AST",
+                "published_date": "2020",
+                "pages": 416,
+                "language": "ru",
+                "description": "...",
+                "thumbnail": "https://...",
+                "categories": "Fiction, Poetry"
+            },
+            "status": "pending",
+            "scanned_by": {"id": 5, "username": "chl145.kutubxonachi1", "full_name": "Ali Valiyev"},
+            "created_at": "2026-11-29T12:34:56Z"
+        }
+    """
+    from .models import ScannedBook
+    
+    try:
+        scanned = ScannedBook.objects.select_related("scanned_by").get(id=scan_id, org=request.user.org)
+        return Response(ScannedBookSerializer(scanned).data)
+    except ScannedBook.DoesNotExist:
+        return Response({"error": "Topilmadi"}, status=status.HTTP_404_NOT_FOUND)
+
+
+@api_view(["POST"])
+@permission_classes([IsLibrarian])
+def process_scan_view(request, scan_id):
+    """Desktop dan skaner qilingan ISBN ni qayta ishlash (POST /api/library/scan-queue/<id>/process/)
+    
+    Request body:
+        {
+            "title": "Yevgeniy Onegin",
+            "authors": "Pushkin A.S.",
+            "genre": "Badiiy adabiyot",
+            "publisher": "AST",
+            "year": 2020,
+            "pages": 416,
+            "language": "Rus",
+            "description": "...",
+            "cover_url": "https://...",
+            "copies_count": 3,
+            "shelf_code": "A-15-3"
+        }
+    
+    Response:
+        {
+            "book": {...},
+            "copies": [{...}, {...}, {...}],
+            "scan": {...}
+        }
+    """
+    book_data = {
+        "title": request.data.get("title", ""),
+        "authors": request.data.get("authors", ""),
+        "genre": request.data.get("genre", ""),
+        "publisher": request.data.get("publisher", ""),
+        "year": request.data.get("year"),
+        "pages": request.data.get("pages"),
+        "language": request.data.get("language", ""),
+        "description": request.data.get("description", ""),
+        "cover_url": request.data.get("cover_url", ""),
+    }
+    
+    copies_count = int(request.data.get("copies_count", 1))
+    shelf_code = request.data.get("shelf_code", "")
+    
+    try:
+        book, copies = services.process_scan(request.user, scan_id, book_data, copies_count, shelf_code)
+        
+        from .models import ScannedBook
+        scanned = ScannedBook.objects.get(id=scan_id)
+        
+        return Response(
+            {
+                "book": BookSerializer(book).data,
+                "copies": CopySerializer(copies, many=True).data,
+                "scan": ScannedBookSerializer(scanned).data,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+    except RuleError as e:
+        return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(["POST"])
+@permission_classes([IsLibrarian])
+def reject_scan_view(request, scan_id):
+    """Desktop dan skaner qilingan ISBN ni bekor qilish (POST /api/library/scan-queue/<id>/reject/)
+    
+    Request body:
+        {
+            "reason": "Noto'g'ri ISBN yoki takroriy kitob"
+        }
+    
+    Response:
+        {
+            "id": 123,
+            "status": "rejected",
+            "reject_reason": "Noto'g'ri ISBN yoki takroriy kitob"
+        }
+    """
+    reason = request.data.get("reason", "").strip()
+    if not reason:
+        return Response({"error": "Sababi kiritilmagan"}, status=status.HTTP_400_BAD_REQUEST)
+    
+    try:
+        scanned = services.reject_scan(request.user, scan_id, reason)
+        return Response(ScannedBookSerializer(scanned).data)
+    except RuleError as e:
+        return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)

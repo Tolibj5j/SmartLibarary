@@ -158,3 +158,52 @@ class WriteOffSerializer(serializers.ModelSerializer):
 
     def get_copy_loaned(self, w):
         return w.copy.status == "loaned"
+
+
+# ---------- ISBN Scanner Queue Serializer ----------
+
+from .models import ScannedBook
+
+
+class SimpleUserSerializer(serializers.Serializer):
+    """Foydalanuvchi haqida qisqacha malumot."""
+
+    id = serializers.IntegerField()
+    username = serializers.CharField()
+    full_name = serializers.CharField(source="get_full_name")
+
+
+class ScannedBookSerializer(serializers.ModelSerializer):
+    """Mobil ilovadan skaner qilingan ISBN navbati."""
+
+    scanned_by = SimpleUserSerializer(read_only=True)
+    processed_by = SimpleUserSerializer(read_only=True)
+    status_label = serializers.CharField(source="get_status_display", read_only=True)
+    created_book_id = serializers.IntegerField(source="created_book.id", read_only=True, allow_null=True)
+
+    class Meta:
+        model = ScannedBook
+        fields = [
+            "id",
+            "isbn",
+            "google_data",
+            "status",
+            "status_label",
+            "scanned_by",
+            "processed_by",
+            "processed_at",
+            "reject_reason",
+            "created_book_id",
+            "created_at",
+        ]
+        read_only_fields = [
+            "id",
+            "status",
+            "status_label",
+            "scanned_by",
+            "processed_by",
+            "processed_at",
+            "reject_reason",
+            "created_book_id",
+            "created_at",
+        ]
