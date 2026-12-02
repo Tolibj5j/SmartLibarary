@@ -583,3 +583,75 @@ def reject_scan_view(request, scan_id):
         return Response(ScannedBookSerializer(scanned).data)
     except RuleError as e:
         return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+# ---------- Scanner Session API (QR kod) ----------
+
+@api_view(["POST"])
+@permission_classes([IsLibrarian])
+def create_scanner_session_view(request):
+    """Desktop'da QR kod yaratish (POST /api/library/scanner-session/create/)
+    
+    Response:
+        {
+            "session_id": "abc123...",
+            "qr_url": "/api/library/scanner-session/abc123.../qr",
+            "expires_at": "2026-11-29T13:05:42Z"
+        }
+    """
+    session = services.create_scanner_session(request.user)
+    return Response({
+        "session_id": session.session_id,
+        "qr_url": f"/api/library/scanner-session/{session.session_id}/qr",
+        "ws_url": f"ws://{request.get_host()}/ws/scanner/{session.session_id}/",
+        "expires_at": session.expires_at.isoformat(),
+    }, status=status.HTTP_201_CREATED)
+
+
+@api_view(["GET"])
+def scanner_session_qr_view(request, session_id):
+    """QR kod SVG (GET /api/library/scanner-session/<session_id>/qr)"""
+    from .models import ScannerSession
+    
+    try:
+        session = ScannerSession.objects.get(session_id=session_id, is_active=True)
+    except ScannerSession.DoesNotExist:
+        return Response({"error": "Session topilmadi"}, status=status.HTTP_404_NOT_FOUND)
+    
+    if timezone.now() > session.expires_at:
+        return Response({"error": "Session muddati tugagan"}, status=status.HTTP_410_GONE)
+    
+    # QR kod ichida mobil ilova uchun URL
+    mobile_url = f"https://{request.get_host()}/mobile-scanner.html?session={session_id}"
+    
+    return qr_svg(mobile_url)
+
+
+@api_view(["POST"])
+def scan_to_session_view(request, session_id):
+    """Mobil ilovadan ISBN ni session'ga yuborish (POST /api/library/scanner-session/<session_id>/scan)
+    
+    Request body:
+        {
+            "isbn": "9785171234567"
+        }
+    
+    Response:
+        {
+            "success": true,
+            "message": "Desktop'ga yuborildi"
+        }
+    """
+    isbn = request.data.get("isbn", "").strip()
+    if not isbn:
+        return Response({"error": "ISBN kiritilmagan"}, status=status.HTTP_400_BAD_REQUEST)
+    
+    try:
+        services.scan_to_session(session_id, isbn)
+        return Response({
+            "success": True,
+            "message": "Desktop'ga yuborildi",
+            "isbn": isbn,
+        })
+    except RuleError as e:
+        return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)

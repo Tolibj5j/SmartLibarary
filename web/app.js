@@ -688,3 +688,220 @@ async function rejectScan(scanId) {
 
 // SCREENS obyektiga qo'shamiz:
 SCREENS.scan = scanScreen;
+
+
+/* ---------- QR Code Scanner Session ---------- */
+
+let scannerWS = null;
+let scannerSession = null;
+
+async function openQRScannerModal() {
+  try {
+    // Create session
+    const response = await api('library/scanner-session/create', {method: 'POST'});
+    scannerSession = response;
+    
+    // Connect WebSocket
+    const wsProtocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${wsProtocol}//${location.host}/ws/scanner/${response.session_id}/`;
+    
+    scannerWS = new WebSocket(wsUrl);
+    
+    scannerWS.onopen = () => {
+      console.log('WebSocket connected');
+    };
+    
+    scannerWS.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      console.log('WebSocket message:', data);
+      
+      if (data.type === 'isbn_scanned') {
+        handleScannedISBN(data.isbn, data.google_data);
+      }
+    };
+    
+    scannerWS.onerror = (error) => {
+      console.error('WebSocket error:', error);
+    };
+    
+    scannerWS.onclose = () => {
+      console.log('WebSocket closed');
+      scannerWS = null;
+    };
+    
+    // Show QR code modal
+    const qrUrl = `/api/library/scanner-session/${response.session_id}/qr`;
+    const mobileUrl = `${location.origin}/mobile-scanner.html?session=${response.session_id}`;
+    
+    $('#modal').innerHTML = `<div class="ov" role="dialog" aria-modal="true"><div class="md" style="max-width:500px">
+      <div class="g" style="justify-content:space-between;align-items:center">
+        <b style="font-size:18px">📱 Mobil ilovada skaner qiling</b>
+        <button class="b" onclick="closeQRScannerModal()" style="font-size:20px">✕</button>
+      </div>
+      
+      <div style="text-align:center;margin:20px 0">
+        <img src="${qrUrl}" alt="QR Code" style="width:300px;height:300px;border:2px solid #ddd;border-radius:8px">
+      </div>
+      
+      <div class="m" style="background:#e3f2fd;color:#1976d2;border:1px solid #90caf9">
+        <b>📲 Qanday ishlaydi:</b>
+        <ol style="margin:10px 0 0 20px;text-align:left">
+          <li>Telefonda kamera ilovasini oching</li>
+          <li>Yuqoridagi QR kodni skaner qiling</li>
+          <li>Browser ochiladi (login kerak emas!)</li>
+          <li>ISBN barkodini skaner qiling</li>
+          <li>Bu ekranda avtomatik paydo bo'ladi!</li>
+        </ol>
+      </div>
+      
+      <p class="mu" style="margin-top:16px">
+        Yoki telefonda to'g'ridan-to'g'ri oching:<br>
+        <a href="${mobileUrl}" target="_blank" style="color:#007bff;word-break:break-all">${mobileUrl}</a>
+      </p>
+      
+      <div class="g" style="justify-content:center;margin-top:20px">
+        <button class="b" onclick="closeQRScannerModal()">Yopish</button>
+      </div>
+    </div></div>`;
+    
+  } catch (err) {
+    note(0, err.message);
+  }
+}
+
+function closeQRScannerModal() {
+  if (scannerWS) {
+    scannerWS.close();
+    scannerWS = null;
+  }
+  scannerSession = null;
+  $('#modal').innerHTML = '';
+}
+
+async function handleScannedISBN(isbn, googleData) {
+  note(1, `📱 ISBN qabul qilindi: ${isbn}`);
+  
+  // Close QR modal
+  closeQRScannerModal();
+  
+  // Open book creation modal with pre-filled data
+  const title = googleData?.title || '';
+  const authors = googleData?.authors || '';
+  const publisher = googleData?.publisher || '';
+  const year = googleData?.published_date?.match(/\d{4}/)?.[0] || '';
+  const pages = googleData?.pages || '';
+  const language = googleData?.language || 'uz';
+  const description = googleData?.description || '';
+  const coverUrl = googleData?.thumbnail || '';
+  const genre = googleData?.categories || '';
+  
+  $('#modal').innerHTML = `<div class="ov" role="dialog" aria-modal="true"><div class="md" style="max-width:700px;max-height:90vh;overflow-y:auto">
+    <div class="g" style="justify-content:space-between;align-items:start">
+      <div>
+        <b style="font-size:18px">📚 Yangi kitob qo'shish</b>
+        <p style="margin:4px 0;color:gray">ISBN: ${esc(isbn)}</p>
+      </div>
+      <button class="b" onclick="$('#modal').innerHTML=''" style="font-size:20px">✕</button>
+    </div>
+    
+    <div class="m ok" style="margin:16px 0">✅ ISBN mobil ilovadan skaner qilindi! Malumotlarni tekshiring va saqlang.</div>
+    
+    ${coverUrl ? `<img src="${esc(coverUrl)}" alt="Cover" style="max-width:120px;max-height:180px;margin:8px 0">` : ''}
+    
+    <form id="quickBookForm" onsubmit="saveQuickBook(event, '${esc(isbn)}')" class="fg" style="grid-template-columns:1fr;gap:12px">
+      <label class="mu">Kitob nomi <span style="color:red">*</span>
+        <input class="in" name="title" value="${esc(title)}" required autofocus>
+      </label>
+      
+      <label class="mu">Muallif(lar)
+        <input class="in" name="authors" value="${esc(authors)}">
+      </label>
+      
+      <div class="g" style="grid-template-columns:1fr 1fr">
+        <label class="mu">Janr
+          <input class="in" name="genre" value="${esc(genre)}" placeholder="Badiiy adabiyot">
+        </label>
+        <label class="mu">Til
+          <input class="in" name="language" value="${esc(language)}">
+        </label>
+      </div>
+      
+      <div class="g" style="grid-template-columns:1fr 1fr 1fr">
+        <label class="mu">Nashriyot
+          <input class="in" name="publisher" value="${esc(publisher)}">
+        </label>
+        <label class="mu">Yil
+          <input class="in" type="number" name="year" value="${esc(year)}">
+        </label>
+        <label class="mu">Sahifalar
+          <input class="in" type="number" name="pages" value="${esc(pages)}">
+        </label>
+      </div>
+      
+      <label class="mu">Izoh
+        <textarea class="in" name="description" rows="3">${esc(description)}</textarea>
+      </label>
+      
+      <input type="hidden" name="cover_url" value="${esc(coverUrl)}">
+      
+      <hr style="margin:8px 0">
+      
+      <h4 style="margin-bottom:8px">📦 Nusxalar</h4>
+      <div class="g" style="grid-template-columns:1fr 1fr">
+        <label class="mu">Nechta nusxa <span style="color:red">*</span>
+          <input class="in" type="number" name="copies_count" value="1" min="1" max="100" required>
+        </label>
+        <label class="mu">Javon kodi (ixtiyoriy)
+          <input class="in" name="shelf_code" placeholder="A-15-3">
+        </label>
+      </div>
+      
+      <div class="g" style="justify-content:flex-end;margin-top:12px">
+        <button type="button" class="b" onclick="$('#modal').innerHTML=''">Bekor qilish</button>
+        <button type="submit" class="b bp">✅ Saqlash</button>
+      </div>
+    </form>
+  </div></div>`;
+}
+
+async function saveQuickBook(e, isbn) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const data = {
+    isbn: isbn,
+    title: fd.get('title'),
+    authors: fd.get('authors'),
+    genre: fd.get('genre'),
+    publisher: fd.get('publisher'),
+    year: fd.get('year') ? parseInt(fd.get('year')) : null,
+    pages: fd.get('pages') ? parseInt(fd.get('pages')) : null,
+    language: fd.get('language'),
+    description: fd.get('description'),
+    cover_url: fd.get('cover_url'),
+  };
+  
+  const copiesCount = parseInt(fd.get('copies_count'));
+  const shelfCode = fd.get('shelf_code');
+  
+  try {
+    // Create book
+    const book = await api('books', {method: 'POST', body: data});
+    
+    // Create copies
+    const copyPromises = [];
+    for (let i = 0; i < copiesCount; i++) {
+      copyPromises.push(api('copies', {method: 'POST', body: {book: book.id}}));
+    }
+    await Promise.all(copyPromises);
+    
+    $('#modal').innerHTML = '';
+    note(1, `✅ Saqlandi! Kitob: "${book.title}" (${copiesCount} nusxa)`);
+    
+    // Refresh catalog if on that page
+    if (S.tab === 'cat') {
+      await draw();
+    }
+  } catch (err) {
+    note(0, err.message);
+  }
+}

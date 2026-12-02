@@ -73,6 +73,10 @@ api = [
     path("library/scan-queue/<int:scan_id>", lib.scan_detail_view),
     path("library/scan-queue/<int:scan_id>/process", lib.process_scan_view),
     path("library/scan-queue/<int:scan_id>/reject", lib.reject_scan_view),
+    # Scanner Session API (QR kod)
+    path("library/scanner-session/create", lib.create_scanner_session_view),
+    path("library/scanner-session/<str:session_id>/qr", lib.scanner_session_qr_view),
+    path("library/scanner-session/<str:session_id>/scan", lib.scan_to_session_view),
     path("", include(router.urls)),
 ]
 
@@ -80,4 +84,5 @@ urlpatterns = [
     path("api/", include(api)),
     path("", page("app.html")),
     path("miniapp/", page("miniapp.html")),
+    path("mobile-scanner.html", page("mobile-scanner.html")),
 ]

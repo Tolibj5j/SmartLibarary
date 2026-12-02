@@ -608,3 +608,66 @@ def reject_scan(user, scan_id, reason):
     log(user, "scan_rejected", f"ISBN {scanned.isbn} bekor qilindi: {reason}", target=scanned)
     
     return scanned
+
+
+# ---------- Scanner Session (QR kod orqali mobil va desktop bog'lash) ----------
+
+import secrets
+from datetime import timedelta
+from channels.layers import get_channel_layer
+from asgiref.sync import async_to_sync
+
+
+def create_scanner_session(user):
+    """Desktop'da QR kod yaratish uchun session ochish."""
+    from .models import ScannerSession
+    
+    session_id = secrets.token_urlsafe(16)
+    expires_at = timezone.now() + timedelta(minutes=5)  # 5 daqiqa
+    
+    session = ScannerSession.objects.create(
+        session_id=session_id,
+        org=user.org,
+        created_by=user,
+        expires_at=expires_at,
+    )
+    
+    log(user, "scanner_session_created", f"QR kod session yaratildi: {session_id}")
+    
+    return session
+
+
+def scan_to_session(session_id, isbn):
+    """Mobil ilovadan session'ga ISBN yuborish (WebSocket orqali desktop'ga)."""
+    from .models import ScannerSession
+    
+    try:
+        session = ScannerSession.objects.get(session_id=session_id, is_active=True)
+    except ScannerSession.DoesNotExist:
+        raise RuleError("Session topilmadi yoki muddati tugagan")
+    
+    if timezone.now() > session.expires_at:
+        session.is_active = False
+        session.save()
+        raise RuleError("Session muddati tugagan (5 daqiqa)")
+    
+    # Google Books dan malumot olish
+    google_data = fetch_isbn_data(isbn)
+    
+    # WebSocket orqali desktop'ga yuborish
+    channel_layer = get_channel_layer()
+    async_to_sync(channel_layer.group_send)(
+        f'scanner_{session_id}',
+        {
+            'type': 'isbn_scanned',
+            'isbn': isbn,
+            'google_data': google_data,
+            'timestamp': timezone.now().isoformat(),
+        }
+    )
+    
+    # Session'ni yangilash
+    session.last_scan_at = timezone.now()
+    session.save()
+    
+    return session

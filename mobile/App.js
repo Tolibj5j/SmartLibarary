@@ -4,7 +4,10 @@ import { Camera, CameraView } from 'expo-camera';
 import * as SecureStore from 'expo-secure-store';
 import { StatusBar } from 'expo-status-bar';
 
-const API_URL = 'https://smartlibrary.example.com/api';  // O'zgartiring!
+// Render.com URL'ingizni qo'ying:
+// const API_URL = 'https://smartlibrary-xyz.onrender.com/api';  // ← Render.com
+// const API_URL = 'http://192.168.1.100:8000/api';  // ← Lokal test (kompyuter IP)
+const API_URL = 'https://smartlibrary.example.com/api';  // ← O'zgartiring!
 
 export default function App() {
   const [token, setToken] = useState(null);

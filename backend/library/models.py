@@ -274,3 +274,21 @@ class ScannedBook(OrgScoped):
 
     def __str__(self):
         return f"ISBN {self.isbn} - {self.get_status_display()}"
+
+
+class ScannerSession(models.Model):
+    """QR kod orqali mobil va desktop bog'lash uchun session."""
+
+    session_id = models.CharField(max_length=32, unique=True, db_index=True)
+    org = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name="+")
+    created_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name="+")
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()  # 5 daqiqa
+    last_scan_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Session {self.session_id}"
