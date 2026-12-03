@@ -905,3 +905,45 @@ async function saveQuickBook(e, isbn) {
     note(0, err.message);
   }
 }
+
+
+// Mobil ilova uchun QR kod (login)
+let mobileQRSession = null;
+
+async function showMobileQR() {
+  try {
+    const response = await api('library/scanner-session/create', {method: 'POST'});
+    mobileQRSession = response;
+    
+    const qrUrl = `/api/library/scanner-session/${response.session_id}/qr`;
+    const mobileLoginUrl = `exp://192.168.1.100:8081?session=${response.session_id}`;
+    
+    $('#modal').innerHTML = `<div class="ov" role="dialog" aria-modal="true"><div class="md" style="max-width:500px">
+      <div class="g" style="justify-content:space-between;align-items:center">
+        <b style="font-size:18px">📱 Mobil ilovadan kirish</b>
+        <button class="b" onclick="$('#modal').innerHTML=''" style="font-size:20px">✕</button>
+      </div>
+      
+      <div style="text-align:center;margin:20px 0">
+        <img src="${qrUrl}" alt="QR Code" style="width:250px;height:250px;border:2px solid #ddd;border-radius:8px">
+      </div>
+      
+      <div class="m" style="background:#e3f2fd;color:#1976d2;border:1px solid #90caf9">
+        <b>📲 Qanday ishlaydi:</b>
+        <ol style="margin:10px 0 0 20px;text-align:left">
+          <li>Mobil ilovani oching (Expo Go yoki o'rnatilgan ilova)</li>
+          <li>Yuqoridagi QR kodni skaner qiling</li>
+          <li>Avtomatik login qilinadi (parol kerak emas!)</li>
+          <li>ISBN barkodini skaner qilishni boshlang</li>
+        </ol>
+      </div>
+      
+      <div class="g" style="justify-content:center;margin-top:20px">
+        <button class="b" onclick="$('#modal').innerHTML=''">Yopish</button>
+      </div>
+    </div></div>`;
+    
+  } catch (err) {
+    note(0, err.message);
+  }
+}

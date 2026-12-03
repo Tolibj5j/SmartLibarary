@@ -77,6 +77,7 @@ api = [
     path("library/scanner-session/create", lib.create_scanner_session_view),
     path("library/scanner-session/<str:session_id>/qr", lib.scanner_session_qr_view),
     path("library/scanner-session/<str:session_id>/scan", lib.scan_to_session_view),
+    path("library/scanner-session/<str:session_id>/mobile-login", lib.mobile_qr_login_view),
     path("", include(router.urls)),
 ]
 

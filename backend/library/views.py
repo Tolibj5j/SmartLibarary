@@ -655,3 +655,40 @@ def scan_to_session_view(request, session_id):
         })
     except RuleError as e:
         return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(["POST"])
+def mobile_qr_login_view(request, session_id):
+    """Mobil ilovadan QR kod orqali login (POST /api/library/scanner-session/<session_id>/mobile-login)
+    
+    Response:
+        {
+            "token": "abc123...",
+            "user": {...}
+        }
+    """
+    from .models import ScannerSession
+    from rest_framework.authtoken.models import Token
+    
+    try:
+        session = ScannerSession.objects.select_related('created_by').get(
+            session_id=session_id,
+            is_active=True
+        )
+    except ScannerSession.DoesNotExist:
+        return Response({"error": "Session topilmadi"}, status=status.HTTP_404_NOT_FOUND)
+    
+    if timezone.now() > session.expires_at:
+        return Response({"error": "Session muddati tugagan"}, status=status.HTTP_410_GONE)
+    
+    # Desktop'dagi kutubxonachi token'ini mobil ilovaga berish
+    user = session.created_by
+    token, _ = Token.objects.get_or_create(user=user)
+    
+    log(user, "mobile_qr_login", f"Mobil ilovadan QR orqali login: session {session_id}")
+    
+    from accounts.serializers import UserSerializer
+    return Response({
+        "token": token.key,
+        "user": UserSerializer(user).data,
+    })
