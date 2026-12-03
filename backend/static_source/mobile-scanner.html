@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>📱 ISBN Scanner</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { 
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      padding: 20px;
+    }
+    .container { text-align: center; max-width: 400px; width: 100%; }
+    h1 { font-size: 32px; margin-bottom: 10px; }
+    .subtitle { opacity: 0.9; margin-bottom: 30px; }
+    #video { 
+      width: 100%;
+      max-width: 400px;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+      display: none;
+    }
+    .btn {
+      background: white;
+      color: #667eea;
+      border: none;
+      padding: 16px 32px;
+      font-size: 18px;
+      font-weight: bold;
+      border-radius: 50px;
+      cursor: pointer;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+      transition: transform 0.2s;
+      margin: 10px;
+    }
+    .btn:active { transform: scale(0.95); }
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .message {
+      background: rgba(255,255,255,0.2);
+      padding: 16px;
+      border-radius: 12px;
+      margin-top: 20px;
+      display: none;
+    }
+    .message.show { display: block; }
+    .message.success { background: rgba(76,175,80,0.9); }
+    .message.error { background: rgba(244,67,54,0.9); }
+    .status {
+      margin-top: 20px;
+      font-size: 14px;
+      opacity: 0.8;
+    }
+  </style>
+  <script src="https://unpkg.com/@zxing/library@latest"></script>
+</head>
+<body>
+  <div class="container">
+    <h1>📱 ISBN Scanner</h1>
+    <p class="subtitle">Desktop'ga ulanish</p>
+    
+    <video id="video" playsinline></video>
+    
+    <div id="controls">
+      <button id="startBtn" class="btn">📷 Kamera ochish</button>
+    </div>
+    
+    <div id="message" class="message"></div>
+    <div id="status" class="status"></div>
+  </div>
+
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const sessionId = urlParams.get('session');
+    
+    if (!sessionId) {
+      document.getElementById('message').textContent = '❌ Session topilmadi. QR kodni qayta skaner qiling.';
+      document.getElementById('message').className = 'message error show';
+      document.getElementById('startBtn').disabled = true;
+    }
+
+    const video = document.getElementById('video');
+    const startBtn = document.getElementById('startBtn');
+    const messageEl = document.getElementById('message');
+    const statusEl = document.getElementById('status');
+    
+    let codeReader = null;
+    let scanning = false;
+    let stream = null;
+
+    statusEl.textContent = `Session: ${sessionId?.substr(0, 8)}...`;
+
+    startBtn.addEventListener('click', async () => {
+      try {
+        startBtn.disabled = true;
+        startBtn.textContent = '⏳ Kamera ochilmoqda...';
+        
+        // Kamera ruxsati
+        stream = await navigator.mediaDevices.getUserMedia({ 
+          video: { facingMode: 'environment' } // Orqa kamera
+        });
+        
+        video.srcObject = stream;
+        video.style.display = 'block';
+        video.play();
+        
+        startBtn.style.display = 'none';
+        
+        // ZXing barcode scanner
+        codeReader = new ZXing.BrowserBarcodeReader();
+        
+        showMessage('📷 ISBN barkodini ko\'rsating', 'success');
+        
+        scanning = true;
+        scanLoop();
+        
+      } catch (err) {
+        console.error(err);
+        showMessage('❌ Kamera ochib bo\'lmadi: ' + err.message, 'error');
+        startBtn.disabled = false;
+        startBtn.textContent = '📷 Kamera ochish';
+      }
+    });
+
+    async function scanLoop() {
+      if (!scanning) return;
+      
+      try {
+        const result = await codeReader.decodeOnceFromStream(stream);
+        
+        if (result) {
+          const isbn = result.text.replace(/[^0-9X]/gi, '');
+          
+          if (isbn.length === 10 || isbn.length === 13) {
+            scanning = false;
+            await sendISBN(isbn);
+          } else {
+            // Noto'g'ri format, davom et
+            setTimeout(scanLoop, 100);
+          }
+        } else {
+          setTimeout(scanLoop, 100);
+        }
+      } catch (err) {
+        if (scanning) {
+          setTimeout(scanLoop, 100);
+        }
+      }
+    }
+
+    async function sendISBN(isbn) {
+      try {
+        showMessage(`📤 Yuborilmoqda: ${isbn}...`, 'success');
+        
+        const response = await fetch(`/api/library/scanner-session/${sessionId}/scan`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ isbn })
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+          showMessage(`✅ Yuborildi! ISBN: ${isbn}`, 'success');
+          
+          // 2 soniyadan keyin yana skaner qilish mumkin
+          setTimeout(() => {
+            showMessage('📷 Keyingi kitobni skaner qiling', 'success');
+            scanning = true;
+            scanLoop();
+          }, 2000);
+        } else {
+          throw new Error(data.error || 'Xato');
+        }
+      } catch (err) {
+        showMessage('❌ Xato: ' + err.message, 'error');
+        
+        // Qayta urinish
+        setTimeout(() => {
+          scanning = true;
+          scanLoop();
+        }, 3000);
+      }
+    }
+
+    function showMessage(text, type) {
+      messageEl.textContent = text;
+      messageEl.className = `message show ${type}`;
+    }
+
+    // Cleanup
+    window.addEventListener('beforeunload', () => {
+      scanning = false;
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+      }
+    });
+  </script>
+</body>
+</html>
