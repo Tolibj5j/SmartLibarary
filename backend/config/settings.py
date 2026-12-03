@@ -8,7 +8,7 @@ from pathlib import Path
 import dj_database_url
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-WEB_DIR = Path(os.environ.get("WEB_DIR", BASE_DIR / "static_source"))
+WEB_DIR = BASE_DIR / "web_files"
 
 
 def env_bool(name, default=False):
