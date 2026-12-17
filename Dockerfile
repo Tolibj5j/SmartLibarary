@@ -14,9 +14,8 @@ RUN pip install --no-cache-dir -r /app/backend/requirements.txt
 COPY backend /app/backend
 COPY web /app/backend/web_files
 
-RUN useradd --system --uid 1000 app && mkdir -p /backups && chown app /backups
+RUN useradd --system --uid 1000 app && mkdir -p /backups /app/backend/staticfiles && chown -R app /backups /app/backend/staticfiles
 WORKDIR /app/backend
-RUN DJANGO_SECRET_KEY=build python manage.py collectstatic --noinput
 USER app
 
 EXPOSE 8000
