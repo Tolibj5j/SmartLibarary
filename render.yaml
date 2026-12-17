@@ -3,10 +3,11 @@
 services:
   - type: web
     name: smartlibrary
-    runtime: docker
+    runtime: python3
     plan: free
     region: frankfurt
-    dockerCommand: sh /app/backend/start.sh
+    buildCommand: pip install -r backend/requirements.txt && python backend/manage.py collectstatic --noinput
+    startCommand: sh backend/start.sh
     envVars:
       - key: DATABASE_URL
         fromDatabase:
