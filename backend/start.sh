@@ -2,7 +2,7 @@
 # Render (va boshqa PaaS) uchun ishga tushirish: baza migratsiyasi, bootstrap, gunicorn.
 set -e
 echo "==> Collect static files"
-python manage.py collectstatic --noinput --clear
+python manage.py collectstatic --noinput
 echo "==> Migratsiya"
 python manage.py migrate --noinput
 echo "==> Bootstrap (super-admin, demo, Telegram webhook)"
