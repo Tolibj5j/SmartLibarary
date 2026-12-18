@@ -3,7 +3,7 @@
 services:
   - type: web
     name: smartlibrary
-    runtime: python3
+    runtime: python
     plan: free
     region: frankfurt
     buildCommand: pip install -r backend/requirements.txt && python backend/manage.py collectstatic --noinput
