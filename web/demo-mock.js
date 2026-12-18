@@ -276,6 +276,35 @@ const MOCK_API = {
     });
   },
 
+  // Get staff (xodimlar)
+  getStaff() {
+    if (!this.currentUser) throw new Error("Avtorizatsiya kerak");
+    return MOCK_DATA.users.filter(u => u.org_id === this.currentUser.org_id);
+  },
+
+  // Create staff
+  createStaff(data) {
+    if (!this.currentUser) throw new Error("Avtorizatsiya kerak");
+    if (!this.currentUser.is_org_admin) throw new Error("Ruxsat yo'q");
+    
+    const tempPassword = 'temp' + Math.random().toString(36).slice(2, 10);
+    const newUser = {
+      id: Math.max(...MOCK_DATA.users.map(u => u.id), 0) + 1,
+      username: data.username,
+      password: tempPassword,
+      full_name: data.full_name,
+      org_id: this.currentUser.org_id,
+      is_org_admin: data.is_org_admin || false,
+      is_librarian: data.is_librarian || false,
+      roles: data.is_org_admin ? ['admin'] : data.is_librarian ? ['librarian'] : [],
+      must_change_password: true,
+      failed_logins: 0,
+      locked_until: null
+    };
+    MOCK_DATA.users.push(newUser);
+    return {user: newUser, temp_password: tempPassword};
+  },
+
   // Get open loans
   getLoans(state = 'open') {
     if (!this.currentUser) throw new Error("Avtorizatsiya kerak");
@@ -370,8 +399,26 @@ window.fetch = function(url, options = {}) {
           result = MOCK_API.getLoans();
         } else if (path === 'loans/return' && method === 'POST') {
           result = MOCK_API.returnBook(body.barcode);
+        } else if (path === 'staff') {
+          result = MOCK_API.getStaff();
+        } else if (path === 'staff/create' && method === 'POST') {
+          result = MOCK_API.createStaff(body);
+        } else if (path === 'auth/logout' && method === 'POST') {
+          MOCK_API.currentUser = null;
+          MOCK_API.token = null;
+          result = null;
+        } else if (path.startsWith('books?')) {
+          const params = new URLSearchParams(path.split('?')[1]);
+          result = MOCK_API.getBooks(params.get('search'));
+        } else if (path.startsWith('members?')) {
+          const params = new URLSearchParams(path.split('?')[1]);
+          result = MOCK_API.getMembers(params.get('group'));
+        } else if (path.startsWith('loans?')) {
+          const params = new URLSearchParams(path.split('?')[1]);
+          result = MOCK_API.getLoans(params.get('state'));
         } else {
-          throw new Error('Mock API: endpoint topilmadi');
+          // Default: return empty array
+          result = [];
         }
 
         resolve({
