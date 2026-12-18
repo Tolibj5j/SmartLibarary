@@ -1,6 +1,7 @@
 #!/bin/sh
 # Render (va boshqa PaaS) uchun ishga tushirish: baza migratsiyasi, bootstrap, gunicorn.
 set -e
+cd "$(dirname "$0")"
 echo "==> Migratsiya"
 python manage.py migrate --noinput
 echo "==> Bootstrap (super-admin, demo, Telegram webhook)"
