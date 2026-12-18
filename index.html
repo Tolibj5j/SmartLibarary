@@ -1,49 +1,125 @@
 <!DOCTYPE html>
 <html lang="uz">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SmartLibrary</title>
+<title>SmartLibrary - Maktab Kutubxonasi Demo</title>
+<link rel="stylesheet" href="web/app.css">
 <style>
-:root{--bg:#E4ECE7;--cd:#fff;--ink:#1C2421;--mu:#5B6661;--ln:#DDE3DE;--g:#17493F;--gt:#fff;--a:#E9A23B}
-@media (prefers-color-scheme:dark){:root{--bg:#101815;--cd:#1A2420;--ink:#E6ECE8;--mu:#9AA6A0;--ln:#2A3631}}
-*{box-sizing:border-box}
-body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
-header{background:var(--g);color:var(--gt);padding:48px 20px 40px;text-align:center}
-header h1{margin:0 0 8px;font-size:2.2rem}
-header p{margin:0 auto;max-width:640px;opacity:.9}
-main{max-width:900px;margin:-24px auto 40px;padding:0 16px;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
-a.card{display:block;background:var(--cd);border:1px solid var(--ln);border-radius:14px;padding:22px;text-decoration:none;color:inherit;transition:transform .15s,box-shadow .15s}
-a.card:hover{transform:translateY(-3px);box-shadow:0 8px 24px rgba(0,0,0,.12)}
-.card h2{margin:0 0 6px;font-size:1.2rem;color:var(--g)}
-@media (prefers-color-scheme:dark){.card h2{color:var(--a)}}
-.card p{margin:0;color:var(--mu);font-size:.95rem}
-.tag{display:inline-block;margin-bottom:10px;font-size:.75rem;font-weight:600;background:var(--a);color:#1C2421;border-radius:999px;padding:2px 10px}
-footer{text-align:center;color:var(--mu);font-size:.85rem;padding:0 16px 32px}
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; }
+  .hero { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; text-align: center; padding: 20px; }
+  .hero h1 { font-size: 3em; margin: 0 0 20px; }
+  .hero p { font-size: 1.2em; margin: 10px 0; opacity: 0.9; }
+  .hero .btn { display: inline-block; margin: 20px 10px; padding: 15px 40px; background: white; color: #667eea; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 1.1em; }
+  .hero .btn:hover { transform: translateY(-2px); box-shadow: 0 10px 20px rgba(0,0,0,0.2); }
+  .features { max-width: 1200px; margin: 80px auto; padding: 0 20px; }
+  .features h2 { text-align: center; font-size: 2.5em; margin-bottom: 60px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 40px; }
+  .card { padding: 30px; background: white; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+  .card h3 { font-size: 1.5em; margin: 0 0 15px; }
+  .card p { color: #666; line-height: 1.6; }
+  .footer { text-align: center; padding: 40px 20px; background: #f5f5f5; }
 </style>
 </head>
 <body>
-<header>
-  <h1>📚 SmartLibrary</h1>
-  <p>Maktab, litsey, kollej va OTM kutubxonalari uchun kitob hisobi, berish-qaytarish, qidiruv va hisobotlar tizimi.</p>
-</header>
-<main>
-  <a class="card" href="prototype/">
-    <span class="tag">Prototip</span>
-    <h2>Tizim ekranlari</h2>
-    <p>Super-admin, admin, kutubxonachi va o'quvchi ekranlari. Bosib ko'rish mumkin.</p>
-  </a>
-  <a class="card" href="demo/skaner.html">
-    <span class="tag">Demo</span>
-    <h2>Shtrix-kod skaneri</h2>
-    <p>Telefon kamerasi bilan kitob shtrix-kodini o'qish. Kameraga ruxsat bering.</p>
-  </a>
-  <a class="card" href="concept/swot_smartlibrary.png">
-    <span class="tag">Konsepsiya</span>
-    <h2>SWOT tahlili</h2>
-    <p>Loyihaning kuchli va zaif tomonlari, imkoniyatlar va xavflar.</p>
-  </a>
-</main>
-<footer>Ishlaydigan tizim kodi: backend/ va web/ (Docker bilan ishga tushiriladi, README.md). Prototipdagi barcha ma'lumotlar uydirma.</footer>
+
+<div class="hero">
+  <div>
+    <h1>📚 SmartLibrary</h1>
+    <p>Maktab kutubxonasi uchun zamonaviy boshqaruv tizimi</p>
+    <p><strong>To'liq ishlagan DEMO versiya</strong></p>
+    <a href="web/app.html" class="btn">🚀 Demo'ni Ochish</a>
+    <a href="#features" class="btn" style="background: rgba(255,255,255,0.2); color: white;">📖 Funksiyalar</a>
+  </div>
+</div>
+
+<div class="features" id="features">
+  <h2>Asosiy Funksiyalar</h2>
+  
+  <div class="grid">
+    <div class="card">
+      <h3>👨‍💼 Admin Panel</h3>
+      <p><strong>Login:</strong> admin<br><strong>Parol:</strong> admin123</p>
+      <ul style="text-align: left; color: #666;">
+        <li>Kutubxonachilar boshqaruvi</li>
+        <li>Hisobotlar va statistika</li>
+        <li>Sozlamalar</li>
+        <li>Jurnal va audit</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3>📚 Kutubxonachi</h3>
+      <p><strong>Login:</strong> demo.kutubxonachi<br><strong>Parol:</strong> demo123</p>
+      <ul style="text-align: left; color: #666;">
+        <li>Kitob berish/qaytarish</li>
+        <li>O'quvchilar ro'yxati (sinfga ko'ra)</li>
+        <li>Katalog (500+ kitob)</li>
+        <li>Jarimalar boshqaruvi</li>
+        <li>QR kod skanerlash</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3>🏫 Demo Ma'lumotlar</h3>
+      <ul style="text-align: left; color: #666;">
+        <li><strong>12 ta maktab</strong> (Toshkent, viloyatlar)</li>
+        <li><strong>500+ kitob</strong> (o'zbek, rus, ingliz adabiyoti)</li>
+        <li><strong>250+ o'quvchi</strong> (5-A, 6-B, 7-A, 11-B...)</li>
+        <li><strong>80+ aktiv qarz</strong></li>
+        <li><strong>Jarimalar</strong> va statistika</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3>⚡ Texnologiyalar</h3>
+      <ul style="text-align: left; color: #666;">
+        <li><strong>Frontend:</strong> Vanilla JavaScript</li>
+        <li><strong>Backend:</strong> Django REST Framework</li>
+        <li><strong>Database:</strong> PostgreSQL / SQLite</li>
+        <li><strong>Demo:</strong> Mock API (LocalStorage)</li>
+        <li><strong>QR/Barcode:</strong> ZXing</li>
+        <li><strong>Bot:</strong> Telegram Bot API</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3>📱 Telegram Bot</h3>
+      <ul style="text-align: left; color: #666;">
+        <li>O'quvchilar uchun</li>
+        <li>Qo'lidagi kitoblar</li>
+        <li>Muddatlar va bildirishnomalar</li>
+        <li>Kitoblarni band qilish</li>
+        <li>Baholash va sharhlar</li>
+      </ul>
+      <p style="font-size: 0.9em; color: #999; margin-top: 10px;">
+        * Telegram bot haqiqiy serverda ishlaydi
+      </p>
+    </div>
+
+    <div class="card">
+      <h3>🔒 Xavfsizlik</h3>
+      <ul style="text-align: left; color: #666;">
+        <li>Role-based access control</li>
+        <li>Parol validatsiyasi</li>
+        <li>Login attempts limiting</li>
+        <li>Audit log</li>
+        <li>HTTPS + CSRF protection</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  <p style="margin: 0; color: #666;">
+    <strong>SmartLibrary</strong> &copy; 2024 | 
+    <a href="https://github.com/Tolibj5j/SmartLibarary" style="color: #667eea;">GitHub</a> |
+    Demo versiya
+  </p>
+  <p style="margin: 10px 0 0; font-size: 0.9em; color: #999;">
+    Backend: Django + PostgreSQL | Frontend: Vanilla JS | Bot: Telegram
+  </p>
+</div>
+
 </body>
 </html>
