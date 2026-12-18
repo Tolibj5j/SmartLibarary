@@ -59,9 +59,9 @@ async function draw() {
   if (!S.user) { app.innerHTML = loginHtml(); return; }
   if (S.user.must_change_password) { app.innerHTML = changePwHtml(); return; }
   const u = S.user;
-  const roles = u.roles;
+  const roles = u.roles || [];
   if (!roles.includes(S.role)) S.role = roles[0];
-  if (!NAV[S.role].some(([k]) => k === S.tab)) S.tab = NAV[S.role][0][0];
+  if (!NAV[S.role] || !NAV[S.role].some(([k]) => k === S.tab)) S.tab = NAV[S.role][0][0];
   const head = `<header class="hd np"><b>SmartLibrary <small>${esc(u.org ? u.org.name : 'Platforma')}</small></b><div class="rl">${roles.length > 1 ? roles.map(r => `<button class="b ${S.role === r ? 'on' : ''}" onclick="setRole('${r}')">${ROLE_LABEL[r]}</button>`).join('') : `<span>${ROLE_LABEL[roles[0]]}</span>`}<span>${esc(u.full_name)}</span><button class="b" onclick="logout()">Chiqish</button></div></header>
 <nav class="nv np">${NAV[S.role].map(([k, v]) => `<button class="b ${S.tab === k ? 'on' : ''}" onclick="go('${k}')">${v}</button>`).join('')}</nav>`;
   app.innerHTML = head + `<main><div id="msg">${msgHtml()}</div><div id="body"><p class="mu">Yuklanmoqda…</p></div></main>`;
